@@ -43,3 +43,12 @@ fn quantile_uses_the_small_tail_and_reports_endpoint_limits() {
     let endpoint = statistics::normal_quantile(&ratio("1").unwrap(), 96, 384, 1e-13, 1024).unwrap();
     assert_eq!(endpoint.limit, Some("+infinity"));
 }
+
+#[test]
+fn regression_keeps_distinct_subnormal_abscissas() {
+    let tiny = f64::from_bits(1);
+    let fit = floating::regress(&[[0.0, 1.0], [tiny, 3.0], [0.0, 1.0]], 1).unwrap();
+    assert_eq!(fit.rank, 2);
+    assert_eq!(fit.scale, tiny);
+    assert!(fit.residual_norm.unwrap() < 1e-12);
+}
