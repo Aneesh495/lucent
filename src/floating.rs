@@ -376,7 +376,14 @@ pub fn regress(data: &[[f64; 2]], degree: usize) -> Result<Regression> {
     let max = data.iter().map(|p| p[0]).fold(f64::NEG_INFINITY, f64::max);
     let center = min.midpoint(max);
     let scale = (max - min) / 2.0;
-    let scale = if scale == 0.0 { 1.0 } else { scale };
+    let scale = if min == max {
+        1.0
+    } else if scale == 0.0 {
+        // The endpoints differ, but half their subnormal gap underflowed.
+        max - min
+    } else {
+        scale
+    };
     let mut matrix = Vec::with_capacity(data.len());
     for &[x, _] in data {
         let t = (x - center) / scale;
