@@ -37,7 +37,8 @@ browser-test: web
 
 .PHONY: certificate-check
 certificate-check: build
-	python3 scripts/negative-controls.py "$$(mktemp -d .agent-local/controls.XXXXXXXX)/packets"
+	@mkdir -p .agent-local
+	@out=$(mktemp -d .agent-local/controls.XXXXXXXX) && python3 scripts/negative-controls.py "$out/packets"
 
 ORACLE_PYTHON ?= .agent-local/oracle/bin/python
 RUN_ID ?= diagnostic-$(shell date -u +%Y%m%dT%H%M%SZ)
@@ -82,7 +83,8 @@ gallery: web
 	cd web && npx playwright test --config playwright.gallery.config.ts
 
 polynomial-oracle: build
-	python3 scripts/polynomial-oracle.py "$$(mktemp -d .agent-local/polynomial.XXXXXXXX)/observations.jsonl"
+	@mkdir -p .agent-local
+	@out=$(mktemp -d .agent-local/polynomial.XXXXXXXX) && python3 scripts/polynomial-oracle.py "$out/observations.jsonl"
 
 .PHONY: docs
 docs:
