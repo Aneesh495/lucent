@@ -5,8 +5,17 @@ if [[ $# -ne 1 || "$1" != /*/ ]]; then
   echo 'Pass an absolute URL path ending in slash, for example /lucent/.' >&2
   exit 2
 fi
+source_commit="$(git rev-parse HEAD)"
+require_clean_source() {
+  if [[ "$(git rev-parse HEAD)" != "$source_commit" || -n "$(git status --porcelain)" ]]; then
+    echo 'Package from a clean checkout so the browser build matches its source archive.' >&2
+    exit 1
+  fi
+}
+require_clean_source
 make wasm
 (cd web && npm run build -- --base "$1")
+require_clean_source
 site="$PWD/web/dist"
 cache="$PWD/.agent-local/toolchain"
 destination="$site/licenses"
@@ -16,8 +25,8 @@ cp "$cache/gmp-6.3.0/COPYING.LESSERv3" "$destination/LGPL-3.0.txt"
 cp "$cache/gmp-6.3.0/COPYINGv3" "$destination/GPL-3.0.txt"
 cp target/wasm32-unknown-emscripten/release/liblucent.a "$destination/liblucent.a"
 cp LICENSE "$destination/Lucent-MIT.txt"
-git archive --format=tar.gz -o "$destination/lucent-source.tar.gz" HEAD
-git rev-parse HEAD > "$site/SOURCE_COMMIT"
+git archive --format=tar.gz -o "$destination/lucent-source.tar.gz" "$source_commit"
+printf '%s\n' "$source_commit" > "$site/SOURCE_COMMIT"
 (cd "$destination" && shasum -a 256 *.xz *.gz *.a > SHA256SUMS)
 cat > "$destination/index.html" <<'HTML'
 <!doctype html>
