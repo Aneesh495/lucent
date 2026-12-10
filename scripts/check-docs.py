@@ -22,6 +22,17 @@ graphs = sorted((DOCS / "diagrams").glob("*.dot"))
 if len(graphs) < 12:
     raise SystemExit("Expected twelve editable diagrams")
 namespace = "{http://www.w3.org/2000/svg}"
+
+
+def topology(svg):
+    """Compare Graphviz node/edge identities, not renderer-specific geometry."""
+    return sorted(
+        (kind, group.findtext(namespace + "title", default=""))
+        for group in svg.iter(namespace + "g")
+        if (kind := group.get("class")) in {"node", "edge"}
+    )
+
+
 with tempfile.TemporaryDirectory() as directory:
     for source in graphs:
         generated = Path(directory) / source.with_suffix(".svg").name
@@ -29,6 +40,11 @@ with tempfile.TemporaryDirectory() as directory:
         live = ET.parse(generated).getroot()
         saved = ET.parse(source.with_suffix(".svg")).getroot()
         label = lambda tree: sorted(node.text or "" for node in tree.iter(namespace + "text"))
-        if live.tag != namespace + "svg" or saved.tag != namespace + "svg" or label(live) != label(saved):
+        if (
+            live.tag != namespace + "svg"
+            or saved.tag != namespace + "svg"
+            or label(live) != label(saved)
+            or topology(live) != topology(saved)
+        ):
             raise SystemExit(f"Diagram export is stale: {source.name}")
 print(f"Checked relative links, public prose and {len(graphs)} editable diagrams")
