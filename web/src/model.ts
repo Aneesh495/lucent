@@ -161,15 +161,17 @@ export function decode(text: string): Workspace {
 export function load(storage: Storage): { workspace: Workspace; message: string } {
   try {
     const primary = storage.getItem(STORAGE) ?? storage.getItem(OLD_STORAGE);
-    if (!primary) return { workspace: initial(), message: 'Local document' };
-    try {
-      return { workspace: decode(primary), message: 'Restored local document' };
-    } catch {
-      const backup = storage.getItem(BACKUP);
-      if (backup) {
-        try { return { workspace: decode(backup), message: 'Recovered the last valid autosave' }; }
-        catch { /* Both document copies are unreadable. */ }
-      }
+    if (primary !== null) {
+      try { return { workspace: decode(primary), message: 'Restored local document' }; }
+      catch { /* The primary copy may be unreadable. Try the backup. */ }
+    }
+    const backup = storage.getItem(BACKUP);
+    if (backup !== null) {
+      try { return { workspace: decode(backup), message: 'Recovered the last valid autosave' }; }
+      catch { /* No readable document copy was found. */ }
+    }
+    if (primary === null && backup === null) {
+      return { workspace: initial(), message: 'Local document' };
     }
     return { workspace: initial(), message: 'Autosave unreadable. Opened a new document.' };
   } catch {
