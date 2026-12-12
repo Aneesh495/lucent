@@ -79,6 +79,24 @@ test('loads a gallery example, keyboard edits, and avoids narrow overflow', asyn
   await page.screenshot({ path: info.outputPath('narrow.png'), fullPage: true });
 });
 
+for (const primary of [null, '']) {
+  test(`recovers an autosave when the main key is ${primary === null ? 'missing' : 'empty'}`, async ({ page }) => {
+    await page.addInitScript(value => {
+      const key = 'lucent.workspace.v2';
+      if (value === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, value);
+      localStorage.setItem('lucent.recovery.v2', JSON.stringify({
+        version: 2, title: 'Recovered graph',
+        cells: [{ id: 'backup-plot', mode: 'explicit', source: 'x^2', color: '#255e50' }],
+      }));
+    }, primary);
+    await page.goto('/');
+    await expect(page.getByRole('textbox', { name: 'Document title' })).toHaveValue('Recovered graph');
+    await expect(page.getByRole('textbox', { name: 'Expression', exact: true }).first()).toHaveValue('x^2');
+    await expect(page.locator('#save-status')).toHaveText('Recovered the last valid autosave');
+  });
+}
+
 test('imports a legacy document and reports corruption without losing the workspace', async ({ page }) => {
   await page.goto('/');
   await page.locator('#file').setInputFiles({
