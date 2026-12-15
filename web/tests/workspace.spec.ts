@@ -187,3 +187,25 @@ test('reconstructs exported geometry metadata from JSON, SVG and PNG', async ({ 
   }
   expect(JSON.parse(text)).toEqual(json);
 });
+
+test('cancels a graph drag without committing the viewport', async ({ page }) => {
+  await page.goto('/');
+  const plot = page.getByRole('region', { name: 'Interactive graph' });
+  const range = page.locator('#view-range');
+  await expect(range).toHaveText('x [-8, 8]');
+  const box = (await plot.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await plot.evaluate(node => node.addEventListener('pointerdown', e => {
+    node.dataset.testPointer = String((e as PointerEvent).pointerId);
+  }, { once: true }));
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 75, y, { steps: 4 });
+  await expect(range).not.toHaveText('x [-8, 8]');
+  const pointerId = Number(await plot.getAttribute('data-test-pointer'));
+  await plot.dispatchEvent('pointercancel', { pointerId, clientX: x + 75, clientY: y });
+  await page.mouse.up();
+  await expect(range).toHaveText('x [-8, 8]');
+  await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+});
