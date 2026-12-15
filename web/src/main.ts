@@ -872,7 +872,12 @@ function release(event: PointerEvent): void {
   else { selection = renderer.snap(point); draw(); }
 }
 plot.addEventListener('pointerup', release);
-plot.addEventListener('pointercancel', release);
+plot.addEventListener('pointercancel', event => {
+  if (drag?.id !== event.pointerId) return;
+  const origin = drag.view;
+  drag = null;
+  viewport(origin, false);
+});
 plot.addEventListener('wheel', event => {
   event.preventDefault();
   zoom(Math.exp(Math.max(-100, Math.min(100, event.deltaY)) * 0.003), pointer(event));
