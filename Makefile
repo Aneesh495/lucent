@@ -88,6 +88,7 @@ polynomial-oracle: build
 
 .PHONY: docs
 docs:
+	python3 scripts/test_check_docs.py
 	python3 scripts/check-docs.py
 
 .PHONY: bench
