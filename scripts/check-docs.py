@@ -25,9 +25,10 @@ namespace = "{http://www.w3.org/2000/svg}"
 
 
 def topology(svg):
-    """Compare Graphviz node/edge identities, not renderer-specific geometry."""
+    """Compare each label with its graph identity, independent of geometry."""
     return sorted(
-        (kind, group.findtext(namespace + "title", default=""))
+        (kind, group.findtext(namespace + "title", default=""),
+         tuple(node.text or "" for node in group.iter(namespace + "text")))
         for group in svg.iter(namespace + "g")
         if (kind := group.get("class")) in {"node", "edge"}
     )
