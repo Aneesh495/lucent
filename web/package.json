@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
-    "test": "playwright test",
+    "test": "node --test test-wire-json.mjs && playwright test",
     "preview": "vite preview --host 127.0.0.1"
   },
   "devDependencies": {
