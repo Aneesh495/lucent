@@ -19,3 +19,12 @@ test('empty, dense and nested arrays preserve JSON shape and signed zero', () =>
   assert.equal(wireJson(value), '{"a":[],"b":[0,[-0.0,null]]}');
   assert.equal(wireJson(Array(1)), '[null]');
 });
+
+test('unsupported wire values cannot silently produce malformed JSON', () => {
+  for (const value of [undefined, Symbol('invalid'), () => 1,
+                       { payload: () => 1 }, { payload: Symbol('invalid') },
+                       [1, () => 1], [Symbol('invalid')]]) {
+    assert.throws(() => wireJson(value), TypeError);
+  }
+  assert.equal(wireJson({ value: undefined, list: [undefined, -0] }), '{"list":[null,-0.0]}');
+});
