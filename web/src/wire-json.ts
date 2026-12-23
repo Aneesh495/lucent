@@ -7,5 +7,7 @@ export function wireJson(value: unknown): string {
       .map(([key, field]) => JSON.stringify(key) + ':' + wireJson(field))
       .join(',') + '}';
   }
-  return JSON.stringify(value);
+  const encoded = JSON.stringify(value);
+  if (encoded === undefined) throw new TypeError('Unsupported wire JSON value');
+  return encoded;
 }
