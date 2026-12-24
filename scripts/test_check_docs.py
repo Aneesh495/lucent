@@ -43,6 +43,19 @@ class DocumentationGateTests(unittest.TestCase):
             stale = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
             self.assertEqual(stale.returncode, 1, stale.stdout + stale.stderr)
             self.assertIn("Diagram export is stale: example0.dot", stale.stderr)
+            # A deleted arrowhead changes the directed semantics even when
+            # all edge and node labels and graph identities still match.
+            path.write_text(fixture)
+            tree = ET.parse(path)
+            edge = next(node for node in tree.iter(SVG + "g") if node.get("class") == "edge")
+            arrow = edge.find(SVG + "polygon")
+            self.assertIsNotNone(arrow)
+            edge.remove(arrow)
+            tree.write(path, encoding="utf-8")
+            missing_arrow = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
+            self.assertEqual(missing_arrow.returncode, 1, missing_arrow.stdout + missing_arrow.stderr)
+            self.assertIn("Diagram export is stale: example0.dot", missing_arrow.stderr)
+
 
 
 if __name__ == "__main__":

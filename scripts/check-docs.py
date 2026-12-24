@@ -28,7 +28,10 @@ def topology(svg):
     """Compare each label with its graph identity, independent of geometry."""
     return sorted(
         (kind, group.findtext(namespace + "title", default=""),
-         tuple(node.text or "" for node in group.iter(namespace + "text")))
+         tuple(node.text or "" for node in group.iter(namespace + "text")),
+         # Graphviz directed edges carry polygon arrowheads. Their presence
+         # matters even though exact rendering coordinates do not.
+         sum(1 for _ in group.iter(namespace + "polygon")) if kind == "edge" else 0)
         for group in svg.iter(namespace + "g")
         if (kind := group.get("class")) in {"node", "edge"}
     )
