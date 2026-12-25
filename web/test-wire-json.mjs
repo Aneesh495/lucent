@@ -28,3 +28,11 @@ test('unsupported wire values cannot silently produce malformed JSON', () => {
   }
   assert.equal(wireJson({ value: undefined, list: [undefined, -0] }), '{"list":[null,-0.0]}');
 });
+
+test('nonfinite numeric expressions are not silently aliased to null', () => {
+  for (const n of [NaN, Infinity, -Infinity]) {
+    assert.throws(() => wireJson(n), /finite/);
+    assert.throws(() => wireJson({ x: [n] }), /finite/);
+  }
+  assert.equal(wireJson({ x: null, y: -0 }), '{"x":null,"y":-0.0}');
+});
