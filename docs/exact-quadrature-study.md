@@ -11,5 +11,10 @@ The rule integrates every polynomial of degree less than the number of nodes.
 Native tests check all nonempty subsets of a seven-node grid against the
 closed monomial integral 1/(d+1), known trapezoid and Simpson weights,
 reflection, and eight clustered rational nodes with a 100-bit denominator.
-Next: independently verify exact moment and degree witnesses, expose
-positivity and subdivision identities, and provide an offline source package.
+The detached degree witness independently checks successive exact monomial
+moments, including the first differing degree and its residual. On the 127
+seven-node subsets, 60 rules have negative weights and 12 exceed the minimum
+interpolatory degree. These are finite study results, not universal guarantees.
+Composite panel rules use exact affine maps and merge shared boundary nodes;
+known signed Simpson panels preserve cubic integrals with quartic residual
+1/60. Next: canonical detached codec and offline source package.
