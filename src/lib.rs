@@ -12,6 +12,7 @@ pub mod dual;
 pub mod eval;
 pub mod exact;
 pub mod exact_quadrature;
+pub mod exact_quadrature_certificate;
 pub mod floating;
 pub mod graph;
 pub mod improper;
