@@ -22,3 +22,15 @@ known signed Simpson panels preserve cubic integrals with quartic residual
 ### Detached canonical text
 
 `exact_quadrature_codec` emits a versioned canonical text certificate containing the ordered rational nodes and weights, exact degree and first failed monomial residual, and the nonnegative-weight diagnostic. Fractions are reduced with positive denominators; text and ratio lengths have explicit limits, and the encoder emits only values the decoder accepts. The decoder independently replays every certified moment, rejecting changed or noncanonical records. This is exact finite polynomial evidence, not a numerical error estimate.
+
+### Standalone native entrypoint
+
+From the pinned Rust checkout after native prerequisites are built:
+
+```sh
+cargo run --locked --bin quadrature-study -- rule 0/1,1/2,1/1
+cargo run --locked --bin quadrature-study -- verify examples/quadrature-simpson.cert
+cargo run --locked --bin quadrature-study -- composite examples/quadrature-simpson.cert -1/1,0/1,1/1 4
+```
+
+The bundled exact Simpson witness has degree 3 and residual 1/120 on the unit interval. The signed two-panel result merges the common zero node, yielding five nodes and quartic residual 1/60. Native tests execute the actual binary, including invalid input controls. The ordinary Lucent binary remains the default.
