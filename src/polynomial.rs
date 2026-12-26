@@ -427,3 +427,144 @@ mod unit_range_tests {
         assert!(unit_range_witness(&["1/0"]).is_err());
     }
 }
+
+/// Detached mathematical comparison: cheap coefficient sign variation versus
+/// exact Sturm multiplicity count on an open rational interval. Neither the
+/// ordinary isolation path nor any operational datasets are changed.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct OpenIntervalCountComparison {
+    pub transformed: Vec<String>,
+    pub variation_bound: usize,
+    pub exact_multiplicity: usize,
+    pub slack: usize,
+}
+
+pub fn open_interval_count_comparison(
+    coefficients: &[&str],
+    a: &str,
+    b: &str,
+) -> Result<OpenIntervalCountComparison> {
+    if coefficients.len() > MAX_DEGREE + 1 {
+        return Err(Issue::Budget);
+    }
+    let a = ratio(a)?;
+    let b = ratio(b)?;
+    let p = Polynomial::new(
+        coefficients
+            .iter()
+            .map(|c| ratio(c))
+            .collect::<Result<_>>()?,
+    );
+    if a >= b || p.zero() {
+        return Err(Issue::Unsupported(
+            "Expected nonzero polynomial and open interval",
+        ));
+    }
+    let numerator = Polynomial::new(vec![a.clone(), b.clone()]);
+    let denominator = Polynomial::new(vec![Rational::one(), Rational::one()]);
+    let mut transformed = Polynomial::constant(p.0.last().unwrap().clone());
+    let mut power = Polynomial::one();
+    for c in p.0[..p.0.len() - 1].iter().rev() {
+        power = power.product(&denominator)?;
+        transformed = transformed
+            .product(&numerator)?
+            .sum(&power.scale(c)?, false)?;
+    }
+    let mut previous = Ordering::Equal;
+    let mut bound = 0usize;
+    for c in &transformed.0 {
+        let sign = c.cmp(&Rational::zero());
+        if sign == Ordering::Equal {
+            continue;
+        }
+        if previous != Ordering::Equal && previous != sign {
+            bound += 1;
+        }
+        previous = sign;
+    }
+    // Separate Sturm factorization and open interval counting. This is an
+    // exact bounded computation, not a claim that a positive variation bound
+    // alone proves existence.
+    let (_, factors) = square_free(&p)?;
+    let mut exact = 0usize;
+    for (m, sequence) in factors {
+        exact += m * open_count(&sequence, &a, &b)?;
+    }
+    let slack = bound.checked_sub(exact).ok_or(Issue::Range)?;
+    if slack % 2 != 0 {
+        return Err(Issue::Range);
+    }
+    Ok(OpenIntervalCountComparison {
+        transformed: transformed.0.iter().map(ToString::to_string).collect(),
+        variation_bound: bound,
+        exact_multiplicity: exact,
+        slack,
+    })
+}
+
+#[cfg(test)]
+mod interval_count_comparison_tests {
+    use super::*;
+
+    fn product(a: &[i64], b: &[i64]) -> Vec<i64> {
+        let mut out = vec![0; a.len() + b.len() - 1];
+        for (i, x) in a.iter().enumerate() {
+            for (j, y) in b.iter().enumerate() {
+                out[i + j] += x * y;
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn exact_open_interval_sturm_comparison_has_even_slack_and_excludes_endpoints() {
+        let example = open_interval_count_comparison(&["5", "4", "1"], "-4", "-1").unwrap();
+        assert_eq!(example.transformed, ["5", "-2", "2"]);
+        assert_eq!(
+            (
+                example.variation_bound,
+                example.exact_multiplicity,
+                example.slack
+            ),
+            (2, 0, 2)
+        );
+        let endpoint = open_interval_count_comparison(&["0", "-1", "1"], "0", "1").unwrap();
+        assert_eq!(
+            (endpoint.variation_bound, endpoint.exact_multiplicity),
+            (0, 0)
+        );
+        for r in -2..=2 {
+            for s in r..=2 {
+                let base = product(&[-r, 1], &[-s, 1]);
+                for q in [None, Some(-1), Some(0), Some(1)] {
+                    let coeffs = if let Some(x) = q {
+                        product(&base, &[x * x + 1, -2 * x, 1])
+                    } else {
+                        base.clone()
+                    };
+                    let text: Vec<_> = coeffs.iter().map(ToString::to_string).collect();
+                    let refs: Vec<_> = text.iter().map(String::as_str).collect();
+                    for a in -3..=3 {
+                        for b in a + 1..=3 {
+                            let exact = [r, s].into_iter().filter(|&x| a < x && x < b).count();
+                            let result = open_interval_count_comparison(
+                                &refs,
+                                &a.to_string(),
+                                &b.to_string(),
+                            )
+                            .unwrap();
+                            assert_eq!(result.exact_multiplicity, exact);
+                            assert!(result.variation_bound >= exact);
+                            assert_eq!(result.slack % 2, 0);
+                            if q.is_none() {
+                                assert_eq!(result.slack, 0);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(open_interval_count_comparison(&["0"], "-1", "1").is_err());
+        assert!(open_interval_count_comparison(&["1"], "1", "1").is_err());
+    }
+}
