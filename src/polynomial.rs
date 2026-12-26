@@ -349,3 +349,81 @@ pub fn isolate(
         .sort_by_cached_key(|root| (ratio(&root.low).unwrap(), ratio(&root.high).unwrap()));
     Ok(out)
 }
+
+/// Exact unit-interval enclosure and its interval-Horner comparator.
+/// Coefficients are ascending rational strings. Every rational operation
+/// obeys the existing arithmetic budget; this is not an extrema solver.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct UnitRangeWitness {
+    pub bernstein: Vec<String>,
+    pub bounds: [String; 2],
+    pub horner_bounds: [String; 2],
+}
+
+pub fn unit_range_witness(coefficients: &[&str]) -> Result<UnitRangeWitness> {
+    if coefficients.len() > MAX_DEGREE + 1 {
+        return Err(Issue::Budget);
+    }
+    let p = Polynomial::new(
+        coefficients
+            .iter()
+            .map(|c| ratio(c))
+            .collect::<Result<_>>()?,
+    );
+    let cs = if p.zero() {
+        vec![Rational::zero()]
+    } else {
+        p.0
+    };
+    let n = cs.len() - 1;
+    let mut bs = Vec::with_capacity(cs.len());
+    for k in 0..=n {
+        let mut weight = Rational::one();
+        let mut value = Rational::zero();
+        for (i, c) in cs.iter().take(k + 1).enumerate() {
+            value = checked(value + checked(c * &weight)?)?;
+            if i < k {
+                weight = checked(weight * Rational::new((k - i).into(), (n - i).into()))?;
+            }
+        }
+        bs.push(value);
+    }
+    // On [0,1], interval Horner's endpoints equal the extrema of
+    // the coefficient prefix sums. Bernstein weights decrease with i.
+    let mut prefixes = Vec::with_capacity(cs.len());
+    let mut sum = Rational::zero();
+    for c in cs {
+        sum = checked(sum + c)?;
+        prefixes.push(sum.clone());
+    }
+    let bounds = [
+        bs.iter().min().unwrap().to_string(),
+        bs.iter().max().unwrap().to_string(),
+    ];
+    let horner_bounds = [
+        prefixes.iter().min().unwrap().to_string(),
+        prefixes.iter().max().unwrap().to_string(),
+    ];
+    Ok(UnitRangeWitness {
+        bernstein: bs.iter().map(ToString::to_string).collect(),
+        bounds,
+        horner_bounds,
+    })
+}
+
+#[cfg(test)]
+mod unit_range_tests {
+    use super::*;
+
+    #[test]
+    fn exact_range_witness_improves_cancellation_and_respects_budget() {
+        let w = unit_range_witness(&["0", "1", "-1"]).unwrap();
+        assert_eq!(w.bernstein, ["0", "1/2", "0"]);
+        assert_eq!(w.bounds, ["0", "1/2"]);
+        assert_eq!(w.horner_bounds, ["0", "1"]);
+        assert_eq!(unit_range_witness(&[]).unwrap().bounds, ["0", "0"]);
+        assert_eq!(unit_range_witness(&["1/3"]).unwrap().bounds, ["1/3", "1/3"]);
+        assert_eq!(unit_range_witness(&["1"; 34]), Err(Issue::Budget));
+        assert!(unit_range_witness(&["1/0"]).is_err());
+    }
+}
