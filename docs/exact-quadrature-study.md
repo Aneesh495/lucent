@@ -18,3 +18,7 @@ interpolatory degree. These are finite study results, not universal guarantees.
 Composite panel rules use exact affine maps and merge shared boundary nodes;
 known signed Simpson panels preserve cubic integrals with quartic residual
 1/60. Next: canonical detached codec and offline source package.
+
+### Detached canonical text
+
+`exact_quadrature_codec` emits a versioned canonical text certificate containing the ordered rational nodes and weights, exact degree and first failed monomial residual, and the nonnegative-weight diagnostic. Fractions are reduced with positive denominators; text and ratio lengths have explicit limits, and the encoder emits only values the decoder accepts. The decoder independently replays every certified moment, rejecting changed or noncanonical records. This is exact finite polynomial evidence, not a numerical error estimate.
