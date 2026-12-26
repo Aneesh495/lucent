@@ -73,7 +73,8 @@ fn run(args: &[String]) -> Result<String, String> {
             ))
         }
         _ => Err(
-            "usage: quadrature-study rule NODES | verify FILE | composite FILE PANELS DEGREE".into(),
+            "usage: quadrature-study rule NODES | verify FILE | composite FILE PANELS DEGREE"
+                .into(),
         ),
     }
 }

@@ -1,6 +1,9 @@
 use std::process::Command;
 
-const FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/quadrature-simpson.cert");
+const FIXTURE: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/examples/quadrature-simpson.cert"
+);
 
 fn invoke(args: &[&str]) -> std::process::Output {
     Command::new(env!("CARGO_BIN_EXE_quadrature-study"))
