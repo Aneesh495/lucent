@@ -350,7 +350,6 @@ pub fn isolate(
     Ok(out)
 }
 
-
 /// Exact unit-interval enclosure and its interval-Horner comparator.
 /// Coefficients are ascending rational strings. Every rational operation
 /// obeys the existing arithmetic budget; this is not an extrema solver.
@@ -365,8 +364,17 @@ pub fn unit_range_witness(coefficients: &[&str]) -> Result<UnitRangeWitness> {
     if coefficients.len() > MAX_DEGREE + 1 {
         return Err(Issue::Budget);
     }
-    let p = Polynomial::new(coefficients.iter().map(|c| ratio(c)).collect::<Result<_>>()?);
-    let cs = if p.zero() { vec![Rational::zero()] } else { p.0 };
+    let p = Polynomial::new(
+        coefficients
+            .iter()
+            .map(|c| ratio(c))
+            .collect::<Result<_>>()?,
+    );
+    let cs = if p.zero() {
+        vec![Rational::zero()]
+    } else {
+        p.0
+    };
     let n = cs.len() - 1;
     let mut bs = Vec::with_capacity(cs.len());
     for k in 0..=n {
@@ -388,9 +396,19 @@ pub fn unit_range_witness(coefficients: &[&str]) -> Result<UnitRangeWitness> {
         sum = checked(sum + c)?;
         prefixes.push(sum.clone());
     }
-    let bounds = [bs.iter().min().unwrap().to_string(), bs.iter().max().unwrap().to_string()];
-    let horner_bounds = [prefixes.iter().min().unwrap().to_string(), prefixes.iter().max().unwrap().to_string()];
-    Ok(UnitRangeWitness { bernstein: bs.iter().map(ToString::to_string).collect(), bounds, horner_bounds })
+    let bounds = [
+        bs.iter().min().unwrap().to_string(),
+        bs.iter().max().unwrap().to_string(),
+    ];
+    let horner_bounds = [
+        prefixes.iter().min().unwrap().to_string(),
+        prefixes.iter().max().unwrap().to_string(),
+    ];
+    Ok(UnitRangeWitness {
+        bernstein: bs.iter().map(ToString::to_string).collect(),
+        bounds,
+        horner_bounds,
+    })
 }
 
 #[cfg(test)]
