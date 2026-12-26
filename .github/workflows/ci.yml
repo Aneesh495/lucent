@@ -35,6 +35,25 @@ jobs:
           cargo fmt --check
           cargo clippy --locked --all-targets -- -D warnings
           make test certificate-check parity data stress docs
+      - name: Reproduce standalone exact quadrature source package
+        run: |
+          python3 scripts/package-exact-quadrature.py /tmp/lucent-quadrature-a.tar
+          python3 scripts/package-exact-quadrature.py /tmp/lucent-quadrature-b.tar
+          cmp /tmp/lucent-quadrature-a.tar /tmp/lucent-quadrature-b.tar
+          mkdir -p /tmp/lucent-quadrature-relocated
+          tar -xf /tmp/lucent-quadrature-a.tar -C /tmp/lucent-quadrature-relocated
+          cd /tmp/lucent-quadrature-relocated
+          sha256sum -c MANIFEST.sha256
+          cargo test --locked --offline
+          cargo run --locked --offline --quiet --bin quadrature-study -- verify examples/quadrature-simpson.cert
+          cargo run --locked --offline --quiet --bin quadrature-study -- composite examples/quadrature-simpson.cert -1/1,0/1,1/1 4
+          python3 scripts/package-exact-quadrature.py /tmp/lucent-quadrature-c.tar
+          cmp /tmp/lucent-quadrature-a.tar /tmp/lucent-quadrature-c.tar
+      - name: Retain verified standalone source archive
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: exact-quadrature-source
+          path: /tmp/lucent-quadrature-a.tar
       - name: Production browser build and interactions
         run: |
           npm --prefix web ci

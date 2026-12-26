@@ -34,3 +34,9 @@ cargo run --locked --bin quadrature-study -- composite examples/quadrature-simps
 ```
 
 The bundled exact Simpson witness has degree 3 and residual 1/120 on the unit interval. The signed two-panel result merges the common zero node, yielding five nodes and quartic residual 1/60. Native tests execute the actual binary, including invalid input controls. The ordinary Lucent binary remains the default.
+
+### Reproducible minimal source archive
+
+`python3 scripts/package-exact-quadrature.py quadrature.tar` generates a deterministic uncompressed tarball of the native exact study, CLI, tests, fixture and MIT license. It copies the original study modules unchanged, supplies only the existing rational type alias and module declarations, and keeps the exact locked arithmetic crate versions/checksums. No MPFR, browser, production expression engine, or adaptive quadrature code is bundled. A pinned Rust compiler and resolved arithmetic crate cache are still required.
+
+Hosted acceptance extracts the archive outside the original checkout, independently verifies all file hashes, executes the actual tests and CLI with the original crate cache and networking disabled by Cargo's offline mode, then compares a third archive built from the relocated copy. The hard acceptance independently checks signed unequal-panel moments of the clustered 100-bit eight-node rule, including the precisely scaled first omitted degree. This is a bounded exact mathematical study, not a numerical error estimate.
