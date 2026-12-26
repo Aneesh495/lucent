@@ -9,11 +9,11 @@ const HEADER: &str = "LUCENT-QUADRATURE-1";
 const MAX_RATIO_CHARS: usize = 4096;
 const MAX_TEXT_CHARS: usize = 65_536;
 
-fn ratio_text(x: &Rational) -> String {
+pub fn ratio_text(x: &Rational) -> String {
     format!("{}/{}", x.numer(), x.denom())
 }
 
-fn parse_ratio(text: &str) -> Option<Rational> {
+pub fn parse_ratio(text: &str) -> Option<Rational> {
     if text.len() > MAX_RATIO_CHARS {
         return None;
     }
