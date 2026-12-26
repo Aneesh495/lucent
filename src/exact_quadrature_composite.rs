@@ -61,9 +61,10 @@ impl CompositeRule {
             || !valid_endpoint(left)
             || !valid_endpoint(right)
             || left >= right
-            || self.nodes.iter().any(|x| {
-                x.numer().bits().max(x.denom().bits()) > 512 || x < left || x > right
-            })
+            || self
+                .nodes
+                .iter()
+                .any(|x| x.numer().bits().max(x.denom().bits()) > 512 || x < left || x > right)
             || self
                 .weights
                 .iter()
