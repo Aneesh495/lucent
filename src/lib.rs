@@ -13,6 +13,7 @@ pub mod eval;
 pub mod exact;
 pub mod exact_quadrature;
 pub mod exact_quadrature_certificate;
+pub mod exact_quadrature_codec;
 pub mod exact_quadrature_composite;
 pub mod floating;
 pub mod graph;
