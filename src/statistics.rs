@@ -199,3 +199,107 @@ pub fn finite_period_implication(length: usize, p: usize, q: usize) -> Result<Pe
         counterexample: None,
     })
 }
+
+
+/// Exact coordinate marginals of abstract bounded integer tuples whose
+/// sum is fixed. Each row counts completions at one possible digit value.
+/// This is a finite mathematical study, not a distribution fitted to data.
+pub fn bounded_digit_marginals(caps: &[u8], total: usize) -> Result<Vec<Vec<u64>>> {
+    if caps.len() > 12
+        || caps.iter().any(|&c| c > 8)
+        || total > caps.iter().map(|&c| usize::from(c)).sum()
+    {
+        return Err(Issue::Range);
+    }
+    let mut rows = Vec::with_capacity(caps.len());
+    for (skip, &omitted) in caps.iter().enumerate() {
+        let mut old = vec![1_u64];
+        for (i, &cap) in caps.iter().enumerate() {
+            if i == skip {
+                continue;
+            }
+            let cap = usize::from(cap);
+            let mut next = vec![0; old.len() + cap];
+            let mut window = 0_u64;
+            for (j, cell) in next.iter_mut().enumerate() {
+                window += old.get(j).copied().unwrap_or(0);
+                if j > cap {
+                    window -= old[j - cap - 1];
+                }
+                *cell = window;
+            }
+            old = next;
+        }
+        rows.push(
+            (0..=usize::from(omitted))
+                .map(|digit| {
+                    total
+                        .checked_sub(digit)
+                        .and_then(|s| old.get(s))
+                        .copied()
+                        .unwrap_or(0)
+                })
+                .collect(),
+        );
+    }
+    Ok(rows)
+}
+
+#[cfg(test)]
+mod bounded_marginal_tests {
+    use super::*;
+
+    fn words(caps: &[u8]) -> Vec<Vec<u8>> {
+        if let Some((&first, rest)) = caps.split_first() {
+            let tails = words(rest);
+            let mut out = Vec::new();
+            for digit in 0..=first {
+                for tail in &tails {
+                    let mut word = vec![digit];
+                    word.extend(tail);
+                    out.push(word);
+                }
+            }
+            out
+        } else {
+            vec![vec![]]
+        }
+    }
+
+    #[test]
+    fn bounded_digit_marginals_match_literal_conditioned_coordinates() {
+        for n in 0..=4 {
+            for caps in words(&vec![3; n]) {
+                let literal = words(&caps);
+                let limit = caps.iter().map(|&c| usize::from(c)).sum();
+                for total in 0..=limit {
+                    let mut expected: Vec<Vec<u64>> = caps
+                        .iter()
+                        .map(|&c| vec![0; usize::from(c) + 1])
+                        .collect();
+                    for word in &literal {
+                        if word.iter().map(|&d| usize::from(d)).sum::<usize>() == total {
+                            for (row, &digit) in expected.iter_mut().zip(word) {
+                                row[usize::from(digit)] += 1;
+                            }
+                        }
+                    }
+                    assert_eq!(bounded_digit_marginals(&caps, total).unwrap(), expected);
+                }
+            }
+        }
+        let hard = bounded_digit_marginals(&[8; 12], 48).unwrap();
+        for row in &hard {
+            assert_eq!(
+                row,
+                &vec![
+                    1299917322, 1360080117, 1404686547, 1432123407, 1441383219,
+                    1432123407, 1404686547, 1360080117, 1299917322,
+                ]
+            );
+            assert_eq!(row.iter().sum::<u64>(), 12434998005);
+        }
+        assert!(bounded_digit_marginals(&[9], 1).is_err());
+        assert!(bounded_digit_marginals(&[1], 2).is_err());
+    }
+}
