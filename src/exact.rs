@@ -174,8 +174,8 @@ pub fn radial_subset_convolution(a: &[Rational], b: &[Rational]) -> Result<Vec<R
     let mut choose = vec![vec![BigInt::one()]];
     for k in 1..=n {
         let mut row = vec![BigInt::one(); k + 1];
-        for j in 1..k {
-            row[j] = &choose[k - 1][j - 1] + &choose[k - 1][j];
+        for (j, value) in row.iter_mut().enumerate().take(k).skip(1) {
+            *value = &choose[k - 1][j - 1] + &choose[k - 1][j];
         }
         choose.push(row);
     }

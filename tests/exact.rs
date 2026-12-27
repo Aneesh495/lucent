@@ -82,12 +82,12 @@ fn radial_convolution_matches_literal_finite_subset_overlap() {
             .collect();
         let actual = radial_subset_convolution(&a, &b).unwrap();
         assert_eq!(actual, radial_subset_convolution(&b, &a).unwrap());
-        for x in 0..=n {
+        for (x, value) in actual.iter().enumerate() {
             let fixed = (1usize << x) - 1;
             let literal = (0..population).fold(Rational::zero(), |sum, mask| {
                 sum + &a[mask.count_ones() as usize] * &b[(mask ^ fixed).count_ones() as usize]
             });
-            assert_eq!(actual[x], literal);
+            assert_eq!(value, &literal);
             checks += 1;
         }
         for i in 0..=n.min(6) {
@@ -97,7 +97,7 @@ fn radial_convolution_matches_literal_finite_subset_overlap() {
                 left[i] = Rational::one();
                 right[j] = Rational::one();
                 let counts = radial_subset_convolution(&left, &right).unwrap();
-                for x in 0..=n {
+                for (x, value) in counts.iter().enumerate() {
                     let fixed = (1usize << x) - 1;
                     let expected = (0..population)
                         .filter(|mask| {
@@ -105,7 +105,7 @@ fn radial_convolution_matches_literal_finite_subset_overlap() {
                                 && (mask ^ fixed).count_ones() as usize == j
                         })
                         .count();
-                    assert_eq!(counts[x], Rational::from_integer(BigInt::from(expected)));
+                    assert_eq!(value, &Rational::from_integer(BigInt::from(expected)));
                 }
             }
         }
