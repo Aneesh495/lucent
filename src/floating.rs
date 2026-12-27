@@ -422,8 +422,11 @@ pub fn regress(data: &[[f64; 2]], degree: usize) -> Result<Regression> {
             });
         }
         let error = norm(report.points.iter().map(|p| p.residual));
-        let average = rhs.iter().sum::<f64>() / rhs.len() as f64;
-        let variation = norm(rhs.iter().map(|y| y - average));
+        // Center relative to an observed value so repeating a non-binary
+        // decimal cannot fabricate response variation through mean rounding.
+        let origin = rhs[0];
+        let mean_offset = rhs.iter().map(|y| y - origin).sum::<f64>() / rhs.len() as f64;
+        let variation = norm(rhs.iter().map(|y| (y - origin) - mean_offset));
         if !error.is_finite()
             || !variation.is_finite()
             || coefficients.iter().any(|x| !x.is_finite())

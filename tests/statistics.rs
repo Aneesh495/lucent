@@ -90,3 +90,18 @@ fn finite_period_implication_witness_matches_literal_words() {
     );
     assert!(statistics::finite_period_implication(0, 1, 2).is_err());
 }
+
+#[test]
+fn regression_constant_responses_have_no_r_squared() {
+    for y in [0.1, -0.1, 1e90, -1e90, f64::from_bits(1)] {
+        for n in [3, 5, 7, 11] {
+            let points: Vec<_> = (0..n).map(|i| [i as f64, y]).collect();
+            for degree in [0, 1] {
+                let fit = floating::regress(&points, degree).unwrap();
+                assert_eq!(fit.r_squared, None, "constant {y}, n={n}, degree={degree}");
+            }
+        }
+    }
+    let fit = floating::regress(&[[0.0, 0.0], [1.0, 1.0], [2.0, 2.0]], 1).unwrap();
+    assert!((fit.r_squared.unwrap() - 1.0).abs() < 1e-12);
+}
