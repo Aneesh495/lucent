@@ -29,9 +29,11 @@ pub fn normal_quantile(
         || probability > &one
         || !tolerance.is_finite()
         || tolerance <= 0.0
+        || !(53..=512).contains(&bits)
+        || !(bits..=512).contains(&max_bits)
     {
         return Err(Issue::Unsupported(
-            "Probability must be between zero and one",
+            "Invalid probability, precision or tolerance",
         ));
     }
     if probability.is_zero() || probability.is_one() {
@@ -76,16 +78,24 @@ pub fn normal_quantile(
     let mut hi = 1.0;
     let mut iterations = 0;
     use std::cmp::Ordering::{Equal, Greater, Less};
-    while compare(hi, bits)? != Some(Less) {
-        hi *= 2.0;
-        iterations += 1;
-        if hi > 256.0 || iterations >= budget {
+    // A bracket comparison is a real directed numerical evaluation, even
+    // when the initial endpoint already encloses the quantile.  Share one
+    // work limit across bracketing, precision retries and refinement.
+    let limit = budget.min(256);
+    loop {
+        if iterations >= limit || hi > 256.0 {
             return Err(Issue::Split(
                 "A finite quantile bracket could not be established",
             ));
         }
+        iterations += 1;
+        match compare(hi, bits)? {
+            Some(Less) | Some(Equal) => break,
+            None if bits < max_bits => bits = (2 * bits).min(max_bits),
+            _ => hi *= 2.0,
+        }
     }
-    while hi - lo > tolerance * hi.max(1.0) && iterations < budget.min(256) {
+    while hi - lo > tolerance * hi.max(1.0) && iterations < limit {
         let middle = lo.midpoint(hi);
         if middle == lo || middle == hi {
             break;
