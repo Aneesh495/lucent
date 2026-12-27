@@ -65,7 +65,6 @@ fn finite_sample_error_envelope_has_sharp_vertex_witness() {
     );
 }
 
-
 #[test]
 fn radial_convolution_matches_literal_finite_subset_overlap() {
     use lucent::exact::{Rational, radial_subset_convolution};
@@ -102,7 +101,8 @@ fn radial_convolution_matches_literal_finite_subset_overlap() {
                     let fixed = (1usize << x) - 1;
                     let expected = (0..population)
                         .filter(|mask| {
-                            mask.count_ones() as usize == i && (mask ^ fixed).count_ones() as usize == j
+                            mask.count_ones() as usize == i
+                                && (mask ^ fixed).count_ones() as usize == j
                         })
                         .count();
                     assert_eq!(counts[x], Rational::from_integer(BigInt::from(expected)));

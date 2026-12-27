@@ -157,7 +157,6 @@ pub fn sample_error_envelope(
     })
 }
 
-
 /// Exact convolution of two radial rational functions on finite abstract
 /// subsets, grouped by cardinality. The output at shell x sums over all
 /// subsets Y, evaluating the second input at the symmetric-difference size.
