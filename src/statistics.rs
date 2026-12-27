@@ -439,8 +439,8 @@ pub fn durfee_area_moments(rows: u32, columns: u32, side: u32) -> Result<DurfeeA
     fn choose(n: u32, k: u32) -> u128 {
         (1..=k.min(n - k)).fold(1, |a, i| a * u128::from(n + 1 - i) / u128::from(i))
     }
-    let variance_numerator = side * (rows - side) * (rows + 1)
-        + side * (columns - side) * (columns + 1);
+    let variance_numerator =
+        side * (rows - side) * (rows + 1) + side * (columns - side) * (columns + 1);
     Ok(DurfeeAreaMoments {
         population: choose(rows, side) * choose(columns, side),
         mean: Rational::new((side * (rows + columns)).into(), 2.into()),
