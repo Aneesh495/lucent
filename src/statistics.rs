@@ -420,3 +420,95 @@ mod occupancy_moment_tests {
         assert!(occupancy_moments(0, 13).is_err());
     }
 }
+
+/// Exact population, mean area and population variance for artificial
+/// rectangular partitions conditioned on the side of their largest square.
+/// The two remaining rectangles correspond to uniform fixed-size subsets;
+/// the subset-sum variance is d*(n-d)*(n+1)/12. No histogram or real data.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DurfeeAreaMoments {
+    pub population: u128,
+    pub mean: Rational,
+    pub variance: Rational,
+}
+
+pub fn durfee_area_moments(rows: u32, columns: u32, side: u32) -> Result<DurfeeAreaMoments> {
+    if rows > 20 || columns > 20 || side > rows.min(columns) {
+        return Err(Issue::Range);
+    }
+    fn choose(n: u32, k: u32) -> u128 {
+        (1..=k.min(n - k)).fold(1, |a, i| a * u128::from(n + 1 - i) / u128::from(i))
+    }
+    let variance_numerator =
+        side * (rows - side) * (rows + 1) + side * (columns - side) * (columns + 1);
+    Ok(DurfeeAreaMoments {
+        population: choose(rows, side) * choose(columns, side),
+        mean: Rational::new((side * (rows + columns)).into(), 2.into()),
+        variance: Rational::new(variance_numerator.into(), 12.into()),
+    })
+}
+
+#[cfg(test)]
+mod durfee_area_moment_tests {
+    use super::*;
+
+    fn literal(
+        remaining: u32,
+        maximum: u32,
+        index: u32,
+        area: u32,
+        side: usize,
+        totals: &mut [(u128, u128, u128)],
+    ) {
+        if remaining == 0 {
+            let x = u128::from(area);
+            totals[side].0 += 1;
+            totals[side].1 += x;
+            totals[side].2 += x * x;
+        } else {
+            for part in 0..=maximum {
+                literal(
+                    remaining - 1,
+                    part,
+                    index + 1,
+                    area + part,
+                    side + usize::from(part >= index),
+                    totals,
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn exact_durfee_moments_match_3431_literal_partitions() {
+        let mut total_partitions = 0;
+        let mut controls = 0;
+        for rows in 0u32..=6 {
+            for columns in 0u32..=6 {
+                let mut totals = vec![(0, 0, 0); rows.min(columns) as usize + 1];
+                literal(rows, columns, 1, 0, 0, &mut totals);
+                for (side, &(mass, sum, sum_sq)) in totals.iter().enumerate() {
+                    let mean = Rational::new(sum.into(), mass.into());
+                    let second = Rational::new(sum_sq.into(), mass.into());
+                    assert_eq!(
+                        durfee_area_moments(rows, columns, side as u32).unwrap(),
+                        DurfeeAreaMoments {
+                            population: mass,
+                            variance: second - &mean * &mean,
+                            mean,
+                        }
+                    );
+                    controls += 1;
+                    total_partitions += mass;
+                }
+            }
+        }
+        assert_eq!((controls, total_partitions), (140, 3431));
+        let hard = durfee_area_moments(20, 20, 10).unwrap();
+        assert_eq!(hard.population, 34_134_779_536);
+        assert_eq!(hard.mean, Rational::from_integer(200.into()));
+        assert_eq!(hard.variance, Rational::from_integer(350.into()));
+        assert!(durfee_area_moments(2, 3, 3).is_err());
+        assert!(durfee_area_moments(21, 0, 0).is_err());
+    }
+}
