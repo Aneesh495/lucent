@@ -310,3 +310,113 @@ mod bounded_marginal_tests {
         assert!(bounded_digit_marginals(&[1], 2).is_err());
     }
 }
+
+/// Exact moments of occupied-label and singleton-label counts in finite
+/// artificial allocations. No observed data or independence approximation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OccupancyMoments {
+    pub occupied_mean: Rational,
+    pub singleton_mean: Rational,
+    pub occupied_variance: Rational,
+    pub singleton_variance: Rational,
+    pub covariance: Rational,
+}
+
+pub fn occupancy_moments(positions: u32, labels: u32) -> Result<OccupancyMoments> {
+    if positions > 30 || !(1..=12).contains(&labels) {
+        return Err(Issue::Range);
+    }
+    let m = u128::from(labels);
+    let n = u128::from(positions);
+    let total = m.pow(positions);
+    let absent = (m - 1).pow(positions);
+    let occupied = m * (total - absent);
+    let singleton = if positions == 0 {
+        0
+    } else {
+        m * n * (m - 1).pow(positions - 1)
+    };
+    // Distinct-label indicator products count ordered pairs. Compute the
+    // two-empty inclusion-exclusion difference without unsigned underflow.
+    let occupied_pairs = if labels > 1 {
+        m * (m - 1) * ((total - absent) - (absent - (m - 2).pow(positions)))
+    } else {
+        0
+    };
+    let singleton_pairs = if labels > 1 && positions > 1 {
+        m * (m - 1) * n * (n - 1) * (m - 2).pow(positions - 2)
+    } else {
+        0
+    };
+    let mixed_pairs = if labels > 1 && positions > 0 {
+        m * (m - 1) * n * ((m - 1).pow(positions - 1) - (m - 2).pow(positions - 1))
+    } else {
+        0
+    };
+    // Each unnormalized sum fits u128 under the declared caps. Rational
+    // multiplication uses arbitrary integers for the squared population.
+    let normalized = |mass: u128| Rational::new(mass.into(), total.into());
+    let occupied_mean = normalized(occupied);
+    let singleton_mean = normalized(singleton);
+    Ok(OccupancyMoments {
+        occupied_variance: normalized(occupied + occupied_pairs) - &occupied_mean * &occupied_mean,
+        singleton_variance: normalized(singleton + singleton_pairs)
+            - &singleton_mean * &singleton_mean,
+        covariance: normalized(singleton + mixed_pairs) - &occupied_mean * &singleton_mean,
+        occupied_mean,
+        singleton_mean,
+    })
+}
+
+#[cfg(test)]
+mod occupancy_moment_tests {
+    use super::*;
+
+    #[test]
+    fn exact_indicator_moments_match_123044_literal_allocations() {
+        let mut words = 0;
+        for m in 1u32..=5 {
+            for n in 0u32..=7 {
+                let total = u128::from(m.pow(n));
+                let (mut k, mut s, mut kk, mut ss, mut ks) = (0, 0, 0, 0, 0);
+                for mut code in 0..m.pow(n) {
+                    let mut counts = vec![0; m as usize];
+                    for _ in 0..n {
+                        counts[(code % m) as usize] += 1;
+                        code /= m;
+                    }
+                    let occupied = counts.iter().filter(|&&x| x != 0).count() as u128;
+                    let singleton = counts.iter().filter(|&&x| x == 1).count() as u128;
+                    k += occupied;
+                    s += singleton;
+                    kk += occupied * occupied;
+                    ss += singleton * singleton;
+                    ks += occupied * singleton;
+                    words += 1;
+                }
+                let ratio = |x: u128| Rational::new(x.into(), total.into());
+                let a = ratio(k);
+                let b = ratio(s);
+                assert_eq!(
+                    occupancy_moments(n, m).unwrap(),
+                    OccupancyMoments {
+                        occupied_variance: ratio(kk) - &a * &a,
+                        singleton_variance: ratio(ss) - &b * &b,
+                        covariance: ratio(ks) - &a * &b,
+                        occupied_mean: a,
+                        singleton_mean: b,
+                    }
+                );
+            }
+        }
+        assert_eq!(words, 123044);
+        let hard = occupancy_moments(30, 12).unwrap();
+        assert_eq!(
+            hard.covariance.to_string(),
+            "29603268087871308269435341591027079381381097757590040282703455/65217030501350446053023511337940394156411069213318034577424384"
+        );
+        assert!(occupancy_moments(31, 12).is_err());
+        assert!(occupancy_moments(0, 0).is_err());
+        assert!(occupancy_moments(0, 13).is_err());
+    }
+}
