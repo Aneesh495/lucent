@@ -26,15 +26,19 @@ fn norm(xs: impl IntoIterator<Item = f64>) -> f64 {
 }
 
 fn stable_dot(pairs: impl IntoIterator<Item = (f64, f64)>) -> f64 {
-    let mut sum = 0.0;
-    let mut compensation = 0.0;
+    let mut sum = 0.0_f64;
+    let mut compensation = 0.0_f64;
     for (x, y) in pairs {
-        let add = x * y - compensation;
+        let add = x * y;
         let updated = sum + add;
-        compensation = (updated - sum) - add;
+        compensation += if sum.abs() >= add.abs() {
+            (sum - updated) + add
+        } else {
+            (add - updated) + sum
+        };
         sum = updated;
     }
-    sum
+    sum + compensation
 }
 
 struct Pivoted {
@@ -452,4 +456,19 @@ pub fn regress(data: &[[f64; 2]], degree: usize) -> Result<Regression> {
         }
     }
     Ok(report)
+}
+
+
+#[cfg(test)]
+mod dot_residual_tests {
+    use super::*;
+
+    #[test]
+    fn compensated_dot_preserves_signed_low_order_residuals() {
+        for scale in [1e16, 1e100, 1e150] {
+            assert_eq!(stable_dot([(scale, 1.0), (1.0, 1.0), (-scale, 1.0)]), 1.0);
+            assert_eq!(stable_dot([(-scale, 1.0), (-1.0, 1.0), (scale, 1.0)]), -1.0);
+        }
+        assert_eq!(stable_dot([(2.0, 3.0), (4.0, 5.0)]), 26.0);
+    }
 }
