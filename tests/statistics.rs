@@ -105,3 +105,26 @@ fn regression_constant_responses_have_no_r_squared() {
     let fit = floating::regress(&[[0.0, 0.0], [1.0, 1.0], [2.0, 2.0]], 1).unwrap();
     assert!((fit.r_squared.unwrap() - 1.0).abs() < 1e-12);
 }
+
+#[test]
+fn quantile_budget_counts_bracket_and_rejects_invalid_precision_even_at_limits() {
+    let p = ratio("1/4").unwrap();
+    assert!(statistics::normal_quantile(&p, 96, 384, 1.0, 0).is_err());
+    let bounded = statistics::normal_quantile(&p, 96, 384, 1.0, 1).unwrap();
+    assert_eq!(bounded.iterations, 1);
+    assert_eq!(bounded.enclosure, Some([-1.0, -0.0]));
+    assert!(bounded.target_met);
+    let narrow = statistics::normal_quantile(&p, 96, 384, 1e-12, 1).unwrap();
+    assert_eq!(narrow.iterations, 1);
+    assert!(!narrow.target_met);
+    assert!(statistics::normal_quantile(&ratio("1/1000").unwrap(), 96, 384, 1.0, 1).is_err());
+    for p in ["0", "1/2", "1"] {
+        let exact = ratio(p).unwrap();
+        assert!(statistics::normal_quantile(&exact, 52, 384, 1.0, 0).is_err());
+        assert!(statistics::normal_quantile(&exact, 96, 53, 1.0, 0).is_err());
+        assert!(statistics::normal_quantile(&exact, 96, 513, 1.0, 0).is_err());
+        let result = statistics::normal_quantile(&exact, 96, 384, 1.0, 0).unwrap();
+        assert_eq!(result.iterations, 0);
+        assert!(result.target_met);
+    }
+}
