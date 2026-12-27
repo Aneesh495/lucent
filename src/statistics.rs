@@ -200,7 +200,6 @@ pub fn finite_period_implication(length: usize, p: usize, q: usize) -> Result<Pe
     })
 }
 
-
 /// Exact coordinate marginals of abstract bounded integer tuples whose
 /// sum is fixed. Each row counts completions at one possible digit value.
 /// This is a finite mathematical study, not a distribution fitted to data.
@@ -273,10 +272,8 @@ mod bounded_marginal_tests {
                 let literal = words(&caps);
                 let limit = caps.iter().map(|&c| usize::from(c)).sum();
                 for total in 0..=limit {
-                    let mut expected: Vec<Vec<u64>> = caps
-                        .iter()
-                        .map(|&c| vec![0; usize::from(c) + 1])
-                        .collect();
+                    let mut expected: Vec<Vec<u64>> =
+                        caps.iter().map(|&c| vec![0; usize::from(c) + 1]).collect();
                     for word in &literal {
                         if word.iter().map(|&d| usize::from(d)).sum::<usize>() == total {
                             for (row, &digit) in expected.iter_mut().zip(word) {
@@ -293,8 +290,8 @@ mod bounded_marginal_tests {
             assert_eq!(
                 row,
                 &vec![
-                    1299917322, 1360080117, 1404686547, 1432123407, 1441383219,
-                    1432123407, 1404686547, 1360080117, 1299917322,
+                    1299917322, 1360080117, 1404686547, 1432123407, 1441383219, 1432123407,
+                    1404686547, 1360080117, 1299917322,
                 ]
             );
             assert_eq!(row.iter().sum::<u64>(), 12434998005);
