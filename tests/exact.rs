@@ -64,3 +64,58 @@ fn finite_sample_error_envelope_has_sharp_vertex_witness() {
         sample_error_envelope(&[nodes[0].clone(), nodes[0].clone()], &nodes[0], &radius).is_err()
     );
 }
+
+#[test]
+fn radial_convolution_matches_literal_finite_subset_overlap() {
+    use lucent::exact::{Rational, radial_subset_convolution};
+    use num_bigint::BigInt;
+    use num_traits::{One, Zero};
+
+    let mut checks = 0;
+    for n in 0usize..=8 {
+        let population = 1usize << n;
+        let a: Vec<_> = (0..=n)
+            .map(|k| Rational::new(BigInt::from(k as i64 - 2), BigInt::from(3)))
+            .collect();
+        let b: Vec<_> = (0..=n)
+            .map(|k| Rational::from_integer(BigInt::from(if k % 2 == 0 { 1 } else { -1 })))
+            .collect();
+        let actual = radial_subset_convolution(&a, &b).unwrap();
+        assert_eq!(actual, radial_subset_convolution(&b, &a).unwrap());
+        for (x, value) in actual.iter().enumerate() {
+            let fixed = (1usize << x) - 1;
+            let literal = (0..population).fold(Rational::zero(), |sum, mask| {
+                sum + &a[mask.count_ones() as usize] * &b[(mask ^ fixed).count_ones() as usize]
+            });
+            assert_eq!(value, &literal);
+            checks += 1;
+        }
+        for i in 0..=n.min(6) {
+            for j in 0..=n.min(6) {
+                let mut left = vec![Rational::zero(); n + 1];
+                let mut right = left.clone();
+                left[i] = Rational::one();
+                right[j] = Rational::one();
+                let counts = radial_subset_convolution(&left, &right).unwrap();
+                for (x, value) in counts.iter().enumerate() {
+                    let fixed = (1usize << x) - 1;
+                    let expected = (0..population)
+                        .filter(|mask| {
+                            mask.count_ones() as usize == i
+                                && (mask ^ fixed).count_ones() as usize == j
+                        })
+                        .count();
+                    assert_eq!(value, &Rational::from_integer(BigInt::from(expected)));
+                }
+            }
+        }
+    }
+    assert_eq!(checks, 45);
+    let constant = vec![Rational::one(); 33];
+    assert_eq!(
+        radial_subset_convolution(&constant, &constant).unwrap(),
+        vec![Rational::from_integer(BigInt::from(1u64 << 32)); 33]
+    );
+    assert!(radial_subset_convolution(&[], &[]).is_err());
+    assert!(radial_subset_convolution(&[Rational::one()], &constant).is_err());
+}

@@ -156,3 +156,40 @@ pub fn sample_error_envelope(
         extremizer,
     })
 }
+
+/// Exact convolution of two radial rational functions on finite abstract
+/// subsets, grouped by cardinality. The output at shell x sums over all
+/// subsets Y, evaluating the second input at the symmetric-difference size.
+/// The overlap multiplicity is C(x,t) C(n-x,u), avoiding 2^n enumeration.
+pub fn radial_subset_convolution(a: &[Rational], b: &[Rational]) -> Result<Vec<Rational>> {
+    if a.is_empty() || a.len() != b.len() || a.len() > 33 {
+        return Err(Issue::Range);
+    }
+    for value in a.iter().chain(b) {
+        if value.numer().bits().max(value.denom().bits()) > 256 {
+            return Err(Issue::Budget);
+        }
+    }
+    let n = a.len() - 1;
+    let mut choose = vec![vec![BigInt::one()]];
+    for k in 1..=n {
+        let mut row = vec![BigInt::one(); k + 1];
+        for (j, value) in row.iter_mut().enumerate().take(k).skip(1) {
+            *value = &choose[k - 1][j - 1] + &choose[k - 1][j];
+        }
+        choose.push(row);
+    }
+    let mut output = Vec::with_capacity(n + 1);
+    for x in 0..=n {
+        let mut total = Rational::zero();
+        for t in 0..=x {
+            for u in 0..=(n - x) {
+                let multiplicity = &choose[x][t] * &choose[n - x][u];
+                let term = &a[t + u] * &b[x - t + u] * Rational::from_integer(multiplicity);
+                total = checked(total + term)?;
+            }
+        }
+        output.push(total);
+    }
+    Ok(output)
+}
