@@ -568,3 +568,71 @@ mod interval_count_comparison_tests {
         assert!(open_interval_count_comparison(&["1"], "1", "1").is_err());
     }
 }
+
+/// Signed fixed-point enumerator: even permutations minus odd ones, grouped
+/// by the number of fixed labels. This is the determinant of the matrix with
+/// z on its diagonal and ones elsewhere: (z+n-1)(z-1)^(n-1).
+/// Coefficients are in ascending powers; n=0 has the empty determinant 1.
+pub fn signed_fixed_point_polynomial(n: usize) -> Option<Vec<i64>> {
+    if n > MAX_DEGREE {
+        return None;
+    }
+    let mut binomial = 1i64;
+    let mut coefficients = Vec::with_capacity(n + 1);
+    for k in 0..=n {
+        let remaining = n - k;
+        let signed = match remaining {
+            0 => 1,
+            r if r % 2 == 0 => 1 - r as i64,
+            r => r as i64 - 1,
+        };
+        coefficients.push(binomial * signed);
+        if k < n {
+            binomial = binomial * (n - k) as i64 / (k + 1) as i64;
+        }
+    }
+    Some(coefficients)
+}
+
+#[cfg(test)]
+mod fixed_point_parity_tests {
+    use super::*;
+
+    fn visit(n: usize, prefix: &mut Vec<usize>, counts: &mut [i64], total: &mut usize) {
+        if prefix.len() == n {
+            let fixed = prefix.iter().enumerate().filter(|&(i, x)| i == *x).count();
+            let inversions = prefix
+                .iter()
+                .enumerate()
+                .map(|(i, x)| prefix[i + 1..].iter().filter(|&y| x > y).count())
+                .sum::<usize>();
+            counts[fixed] += if inversions % 2 == 0 { 1 } else { -1 };
+            *total += 1;
+            return;
+        }
+        for label in 0..n {
+            if !prefix.contains(&label) {
+                prefix.push(label);
+                visit(n, prefix, counts, total);
+                prefix.pop();
+            }
+        }
+    }
+
+    #[test]
+    fn signed_fixed_point_polynomial_matches_46234_literal_permutations() {
+        let mut total = 0;
+        for n in 0..=8 {
+            let mut literal = vec![0; n + 1];
+            visit(n, &mut Vec::new(), &mut literal, &mut total);
+            assert_eq!(signed_fixed_point_polynomial(n), Some(literal));
+        }
+        assert_eq!(total, 46_234);
+        let hard = signed_fixed_point_polynomial(20).unwrap();
+        assert_eq!(hard[4], -72_675);
+        assert_eq!(hard[19], 0);
+        assert_eq!(hard[20], 1);
+        assert_eq!(hard.iter().sum::<i64>(), 0);
+        assert_eq!(signed_fixed_point_polynomial(33), None);
+    }
+}
