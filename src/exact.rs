@@ -95,7 +95,6 @@ pub fn ratio(text: &str) -> Result<Rational> {
     }
 }
 
-
 /// Exact amplification of uniformly bounded sample perturbations in the
 /// interpolating polynomial at one rational evaluation point.
 #[derive(Debug, Clone, PartialEq, Eq)]

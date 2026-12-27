@@ -17,7 +17,6 @@ fn decimal_provenance_is_exact() {
     assert!(ratio("0/0").is_err());
 }
 
-
 #[test]
 fn finite_sample_error_envelope_has_sharp_vertex_witness() {
     use lucent::exact::{Rational, sample_error_envelope};
@@ -61,5 +60,7 @@ fn finite_sample_error_envelope_has_sharp_vertex_witness() {
     assert_eq!(interior.all_samples, radius);
     assert_eq!(interior.one_sample, ratio("1/6").unwrap());
     assert!(sample_error_envelope(&[], &nodes[0], &radius).is_err());
-    assert!(sample_error_envelope(&[nodes[0].clone(), nodes[0].clone()], &nodes[0], &radius).is_err());
+    assert!(
+        sample_error_envelope(&[nodes[0].clone(), nodes[0].clone()], &nodes[0], &radius).is_err()
+    );
 }
