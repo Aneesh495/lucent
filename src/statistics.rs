@@ -311,7 +311,6 @@ mod bounded_marginal_tests {
     }
 }
 
-
 /// Exact moments of occupied-label and singleton-label counts in finite
 /// artificial allocations. No observed data or independence approximation.
 #[derive(Debug, Clone, PartialEq, Eq)]
