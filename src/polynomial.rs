@@ -636,3 +636,68 @@ mod fixed_point_parity_tests {
         assert_eq!(signed_fixed_point_polynomial(33), None);
     }
 }
+
+
+/// Exact parity split of the number of peaks in nonnegative balanced words.
+/// Evaluating the Narayana polynomial at -1 gives 0 at positive even size,
+/// or (-1)^((n+1)/2) times Catalan((n-1)/2) at odd size.
+pub fn dyck_peak_parity_counts(size: usize) -> Option<(u64, u64)> {
+    if size > MAX_DEGREE {
+        return None;
+    }
+    fn catalan(n: usize) -> i128 {
+        (0..n).fold(1, |c, k| c * 2 * (2 * k as i128 + 1) / (k as i128 + 2))
+    }
+    let total = catalan(size);
+    let signed = if size == 0 {
+        1
+    } else if size % 2 == 0 {
+        0
+    } else {
+        let half = (size - 1) / 2;
+        if half % 2 == 0 {
+            -catalan(half)
+        } else {
+            catalan(half)
+        }
+    };
+    Some((((total + signed) / 2) as u64, ((total - signed) / 2) as u64))
+}
+
+#[cfg(test)]
+mod dyck_peak_parity_tests {
+    use super::*;
+
+    fn visit(n: usize, up: usize, down: usize, word: &mut Vec<i8>, counts: &mut [u64; 2]) {
+        if up == n && down == n {
+            let peaks = word.windows(2).filter(|w| w[0] == 1 && w[1] == -1).count();
+            counts[peaks % 2] += 1;
+            return;
+        }
+        if up < n {
+            word.push(1);
+            visit(n, up + 1, down, word, counts);
+            word.pop();
+        }
+        if down < up {
+            word.push(-1);
+            visit(n, up, down + 1, word, counts);
+            word.pop();
+        }
+    }
+
+    #[test]
+    fn dyck_peak_parity_matches_2056_literal_balanced_words() {
+        let mut total = 0;
+        for n in 0..=8 {
+            let mut literal = [0; 2];
+            visit(n, 0, 0, &mut Vec::new(), &mut literal);
+            assert_eq!(dyck_peak_parity_counts(n), Some((literal[0], literal[1])));
+            total += literal[0] + literal[1];
+        }
+        assert_eq!(total, 2_056);
+        assert_eq!(dyck_peak_parity_counts(20), Some((3_282_060_210, 3_282_060_210)));
+        assert_eq!(dyck_peak_parity_counts(21), Some((12_233_125_112, 12_233_141_908)));
+        assert_eq!(dyck_peak_parity_counts(33), None);
+    }
+}
