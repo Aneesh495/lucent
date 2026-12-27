@@ -106,7 +106,6 @@ fn regression_constant_responses_have_no_r_squared() {
     assert!((fit.r_squared.unwrap() - 1.0).abs() < 1e-12);
 }
 
-
 #[test]
 fn quantile_budget_counts_bracket_and_rejects_invalid_precision_even_at_limits() {
     let p = ratio("1/4").unwrap();
