@@ -145,3 +145,57 @@ pub fn normal_plot(
         })
         .collect()
 }
+
+/// An exact finite witness of whether two proposed equality periods
+/// force their greatest common divisor period. This is a mathematical
+/// study of abstract symbols, not a prediction of an unseen series.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PeriodImplication {
+    pub gcd: usize,
+    pub counterexample: Option<Vec<u8>>,
+}
+
+pub fn finite_period_implication(length: usize, p: usize, q: usize) -> Result<PeriodImplication> {
+    if length == 0 || length > 4096 || p == 0 || q == 0 || p > length || q > length {
+        return Err(Issue::Range);
+    }
+    let (mut a, mut b) = (p, q);
+    while b != 0 {
+        (a, b) = (b, a % b);
+    }
+    let mut parent: Vec<_> = (0..length).collect();
+    fn root(parent: &mut [usize], mut i: usize) -> usize {
+        while parent[i] != i {
+            let next = parent[i];
+            parent[i] = parent[next];
+            i = next;
+        }
+        i
+    }
+    for step in [p, q] {
+        for i in 0..length - step {
+            let a = root(&mut parent, i);
+            let b = root(&mut parent, i + step);
+            if a != b {
+                parent[a.max(b)] = a.min(b);
+            }
+        }
+    }
+    for i in 0..length - a {
+        let left = root(&mut parent, i);
+        let right = root(&mut parent, i + a);
+        if left != right {
+            let symbols = (0..length)
+                .map(|j| u8::from(root(&mut parent, j) == right))
+                .collect();
+            return Ok(PeriodImplication {
+                gcd: a,
+                counterexample: Some(symbols),
+            });
+        }
+    }
+    Ok(PeriodImplication {
+        gcd: a,
+        counterexample: None,
+    })
+}

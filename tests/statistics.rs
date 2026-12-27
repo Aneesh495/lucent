@@ -52,3 +52,41 @@ fn regression_keeps_distinct_subnormal_abscissas() {
     assert_eq!(fit.scale, tiny);
     assert!(fit.residual_norm.unwrap() < 1e-12);
 }
+
+#[test]
+fn finite_period_implication_witness_matches_literal_words() {
+    let has_period = |xs: &[u8], p| (0..xs.len() - p).all(|i| xs[i] == xs[i + p]);
+    let mut failures = 0;
+    for n in 1..=12 {
+        for p in 1..=n {
+            for q in p..=n {
+                let report = statistics::finite_period_implication(n, p, q).unwrap();
+                let literal_counterexample = (0..1usize << n).any(|mask| {
+                    let xs: Vec<_> = (0..n).map(|i| ((mask >> i) & 1) as u8).collect();
+                    has_period(&xs, p) && has_period(&xs, q) && !has_period(&xs, report.gcd)
+                });
+                assert_eq!(report.counterexample.is_some(), literal_counterexample);
+                if let Some(xs) = report.counterexample {
+                    failures += 1;
+                    assert!(has_period(&xs, p) && has_period(&xs, q));
+                    assert!(!has_period(&xs, report.gcd));
+                    assert!(n < p + q - report.gcd);
+                }
+            }
+        }
+    }
+    assert_eq!(failures, 103);
+    assert!(
+        statistics::finite_period_implication(5, 3, 4)
+            .unwrap()
+            .counterexample
+            .is_some()
+    );
+    assert!(
+        statistics::finite_period_implication(6, 3, 4)
+            .unwrap()
+            .counterexample
+            .is_none()
+    );
+    assert!(statistics::finite_period_implication(0, 1, 2).is_err());
+}
