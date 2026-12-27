@@ -94,3 +94,66 @@ pub fn ratio(text: &str) -> Result<Rational> {
         decimal(text)
     }
 }
+
+
+/// Exact amplification of uniformly bounded sample perturbations in the
+/// interpolating polynomial at one rational evaluation point.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SampleErrorEnvelope {
+    pub weights: Vec<Rational>,
+    pub all_samples: Rational,
+    pub one_sample: Rational,
+    pub extremizer: Vec<Rational>,
+}
+
+/// Returns sharp worst-case bounds for independent perturbations in
+/// [-radius, radius] at distinct sample nodes. This is a property of
+/// the interpolant, not a guarantee about any unseen function.
+pub fn sample_error_envelope(
+    nodes: &[Rational],
+    point: &Rational,
+    radius: &Rational,
+) -> Result<SampleErrorEnvelope> {
+    use num_traits::Signed;
+    if nodes.is_empty() || nodes.len() > 16 || radius.is_negative() {
+        return Err(Issue::Range);
+    }
+    for value in nodes.iter().chain([point, radius]) {
+        if value.numer().bits().max(value.denom().bits()) > 256 {
+            return Err(Issue::Budget);
+        }
+    }
+    let mut weights = Vec::with_capacity(nodes.len());
+    let mut all_samples = Rational::zero();
+    let mut one_sample = Rational::zero();
+    let mut extremizer = Vec::with_capacity(nodes.len());
+    for (i, node) in nodes.iter().enumerate() {
+        let mut weight = Rational::one();
+        for (j, other) in nodes.iter().enumerate() {
+            if i == j {
+                continue;
+            }
+            if node == other {
+                return Err(Issue::Excluded("Repeated sample node"));
+            }
+            weight = checked(weight * ((point - other) / (node - other)))?;
+        }
+        let effect = checked(weight.abs() * radius)?;
+        all_samples = checked(all_samples + &effect)?;
+        one_sample = one_sample.max(effect);
+        extremizer.push(if weight.is_negative() {
+            -radius
+        } else if weight.is_zero() {
+            Rational::zero()
+        } else {
+            radius.clone()
+        });
+        weights.push(weight);
+    }
+    Ok(SampleErrorEnvelope {
+        weights,
+        all_samples,
+        one_sample,
+        extremizer,
+    })
+}
