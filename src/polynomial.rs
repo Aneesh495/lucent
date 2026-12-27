@@ -637,7 +637,6 @@ mod fixed_point_parity_tests {
     }
 }
 
-
 /// Exact parity split of the number of peaks in nonnegative balanced words.
 /// Evaluating the Narayana polynomial at -1 gives 0 at positive even size,
 /// or (-1)^((n+1)/2) times Catalan((n-1)/2) at odd size.
@@ -696,8 +695,14 @@ mod dyck_peak_parity_tests {
             total += literal[0] + literal[1];
         }
         assert_eq!(total, 2_056);
-        assert_eq!(dyck_peak_parity_counts(20), Some((3_282_060_210, 3_282_060_210)));
-        assert_eq!(dyck_peak_parity_counts(21), Some((12_233_125_112, 12_233_141_908)));
+        assert_eq!(
+            dyck_peak_parity_counts(20),
+            Some((3_282_060_210, 3_282_060_210))
+        );
+        assert_eq!(
+            dyck_peak_parity_counts(21),
+            Some((12_233_125_112, 12_233_141_908))
+        );
         assert_eq!(dyck_peak_parity_counts(33), None);
     }
 }
