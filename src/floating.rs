@@ -458,7 +458,6 @@ pub fn regress(data: &[[f64; 2]], degree: usize) -> Result<Regression> {
     Ok(report)
 }
 
-
 #[cfg(test)]
 mod dot_residual_tests {
     use super::*;
