@@ -221,14 +221,17 @@ fn qr_preserves_subnormal_rhs_during_householder_transformation() {
     let tiny = f64::from_bits(1);
     for n in [2, 3, 7] {
         for factor in [1.0, 2.0, -3.0] {
-            let matrix=vec![vec![tiny];n];
-            let rhs=vec![factor*tiny;n];
-            let fit=floating::qr(&matrix,Some(&rhs)).unwrap();
-            assert_eq!(fit.rank,1);
-            assert!((fit.solution.unwrap()[0]-factor).abs()<1e-12, "n={n} factor={factor}");
-            assert_eq!(fit.residual_norm,Some(0.0));
+            let matrix = vec![vec![tiny]; n];
+            let rhs = vec![factor * tiny; n];
+            let fit = floating::qr(&matrix, Some(&rhs)).unwrap();
+            assert_eq!(fit.rank, 1);
+            assert!(
+                (fit.solution.unwrap()[0] - factor).abs() < 1e-12,
+                "n={n} factor={factor}"
+            );
+            assert_eq!(fit.residual_norm, Some(0.0));
         }
     }
-    let normal=floating::qr(&[vec![2.0],vec![2.0]],Some(&[6.0,6.0])).unwrap();
-    assert!((normal.solution.unwrap()[0]-3.0).abs()<1e-12);
+    let normal = floating::qr(&[vec![2.0], vec![2.0]], Some(&[6.0, 6.0])).unwrap();
+    assert!((normal.solution.unwrap()[0] - 3.0).abs() < 1e-12);
 }
