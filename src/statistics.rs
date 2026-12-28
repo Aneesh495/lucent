@@ -126,6 +126,9 @@ pub fn normal_quantile(
 pub struct ProbabilityPoint {
     pub expected: [f64; 2],
     pub observed: f64,
+    pub target_met: bool,
+    pub precision: u32,
+    pub iterations: usize,
 }
 
 pub fn normal_plot(
@@ -151,6 +154,9 @@ pub fn normal_plot(
             Ok(ProbabilityPoint {
                 expected: result.enclosure.ok_or(Issue::Range)?,
                 observed,
+                target_met: result.target_met,
+                precision: result.precision,
+                iterations: result.iterations,
             })
         })
         .collect()
