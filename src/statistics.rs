@@ -143,23 +143,40 @@ pub fn normal_plot(
         ));
     }
     samples.sort_by(f64::total_cmp);
-    let denominator = 8 * samples.len() + 2;
-    samples
-        .into_iter()
-        .enumerate()
-        .map(|(i, observed)| {
+    let count = samples.len();
+    let denominator = 8 * count + 2;
+    let mut points = Vec::<ProbabilityPoint>::with_capacity(count);
+    // Blom plotting positions are exact complementary rationals:
+    // p_i + p_(n-1-i) = 1. normal_quantile evaluates the same positive
+    // survival tail for both, so reflect its certified enclosure rather
+    // than repeating directed multiprecision comparisons.
+    for (i, observed) in samples.into_iter().enumerate() {
+        let point = if i < count.div_ceil(2) {
             let numerator = 8 * (i + 1) - 3;
             let p = Rational::new(numerator.into(), denominator.into());
             let result = normal_quantile(&p, bits, max_bits, tolerance, 160)?;
-            Ok(ProbabilityPoint {
+            ProbabilityPoint {
                 expected: result.enclosure.ok_or(Issue::Range)?,
                 observed,
                 target_met: result.target_met,
                 precision: result.precision,
                 iterations: result.iterations,
-            })
-        })
-        .collect()
+            }
+        } else {
+            let reflected = &points[count - 1 - i];
+            ProbabilityPoint {
+                expected: [-reflected.expected[1], -reflected.expected[0]],
+                observed,
+                target_met: reflected.target_met,
+                precision: reflected.precision,
+                // Report the source enclosure's directed work on both
+                // points, not an independently executed second search.
+                iterations: reflected.iterations,
+            }
+        };
+        points.push(point);
+    }
+    Ok(points)
 }
 
 /// An exact finite witness of whether two proposed equality periods
