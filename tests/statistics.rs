@@ -156,35 +156,57 @@ fn normal_plot_reflects_exact_complementary_enclosures() {
     use std::io::Write;
     use std::time::Instant;
     for n in [3usize, 4, 9, 16, 64, 127] {
-        let mut observed: Vec<_> = (0..n).map(|i| ((i*37)%n) as f64/3.0).collect();
+        let mut observed: Vec<_> = (0..n).map(|i| ((i * 37) % n) as f64 / 3.0).collect();
         observed.sort_by(f64::total_cmp);
         let mut direct_times = Vec::new();
         let mut reflected_times = Vec::new();
         for rep in 0..3 {
             let direct = || {
-                (0..n).map(|i| {
-                    let p = ratio(&format!("{}/{}", 8*(i+1)-3, 8*n+2)).unwrap();
-                    statistics::normal_quantile(&p, 96, 384, 1e-10, 160).unwrap()
-                }).collect::<Vec<_>>()
+                (0..n)
+                    .map(|i| {
+                        let p = lucent::exact::Rational::new(
+                            (8 * (i + 1) - 3).into(),
+                            (8 * n + 2).into(),
+                        );
+                        statistics::normal_quantile(&p, 96, 384, 1e-10, 160).unwrap()
+                    })
+                    .collect::<Vec<_>>()
             };
             let reflected = || statistics::normal_plot(observed.clone(), 96, 384, 1e-10).unwrap();
-            let (literal, plot, base_elapsed, optimized_elapsed) = if rep%2 == 0 {
-                let start = Instant::now(); let literal = direct(); let d = start.elapsed();
-                let start = Instant::now(); let plot = reflected(); let p = start.elapsed();
+            let (literal, plot, base_elapsed, optimized_elapsed) = if rep % 2 == 0 {
+                let start = Instant::now();
+                let literal = direct();
+                let d = start.elapsed();
+                let start = Instant::now();
+                let plot = reflected();
+                let p = start.elapsed();
                 (literal, plot, d, p)
             } else {
-                let start = Instant::now(); let plot = reflected(); let p = start.elapsed();
-                let start = Instant::now(); let literal = direct(); let d = start.elapsed();
+                let start = Instant::now();
+                let plot = reflected();
+                let p = start.elapsed();
+                let start = Instant::now();
+                let literal = direct();
+                let d = start.elapsed();
                 (literal, plot, d, p)
             };
             for ((actual, reference), &sample) in plot.iter().zip(&literal).zip(&observed) {
-                assert_eq!(actual.expected.map(f64::to_bits), reference.enclosure.unwrap().map(f64::to_bits));
+                assert_eq!(
+                    actual.expected.map(f64::to_bits),
+                    reference.enclosure.unwrap().map(f64::to_bits)
+                );
                 assert_eq!(actual.observed.to_bits(), sample.to_bits());
-                assert_eq!((actual.target_met, actual.precision, actual.iterations),
-                           (reference.target_met, reference.precision, reference.iterations));
+                assert_eq!(
+                    (actual.target_met, actual.precision, actual.iterations),
+                    (
+                        reference.target_met,
+                        reference.precision,
+                        reference.iterations
+                    )
+                );
             }
-            direct_times.push(base_elapsed.as_secs_f64()*1000.0);
-            reflected_times.push(optimized_elapsed.as_secs_f64()*1000.0);
+            direct_times.push(base_elapsed.as_secs_f64() * 1000.0);
+            reflected_times.push(optimized_elapsed.as_secs_f64() * 1000.0);
         }
         direct_times.sort_by(f64::total_cmp);
         reflected_times.sort_by(f64::total_cmp);
