@@ -22,7 +22,15 @@ fn dimensions(matrix: &[Vec<f64>]) -> Result<(usize, usize)> {
 }
 
 fn norm(xs: impl IntoIterator<Item = f64>) -> f64 {
-    xs.into_iter().fold(0.0, f64::hypot)
+    let values: Vec<_> = xs.into_iter().collect();
+    let scale = values.iter().map(|x| x.abs()).fold(0.0, f64::max);
+    // Repeated hypot at subnormal scale can round each partial result
+    // before later components contribute. Round once at the original scale.
+    if scale > 0.0 && scale < f64::MIN_POSITIVE {
+        scale * values.iter().map(|x| x / scale).fold(0.0, f64::hypot)
+    } else {
+        values.into_iter().fold(0.0, f64::hypot)
+    }
 }
 
 fn stable_dot(pairs: impl IntoIterator<Item = (f64, f64)>) -> f64 {
@@ -482,6 +490,21 @@ pub fn regress(data: &[[f64; 2]], degree: usize) -> Result<Regression> {
 #[cfg(test)]
 mod dot_residual_tests {
     use super::*;
+
+    #[test]
+    fn subnormal_norm_rounds_after_aggregating_components() {
+        let unit = f64::from_bits(1);
+        for (count, units) in [(1, 1), (3, 2), (4, 2), (9, 3)] {
+            assert_eq!(
+                norm(std::iter::repeat_n(unit, count)),
+                f64::from_bits(units)
+            );
+        }
+        let matrix = vec![vec![1.0], vec![0.0], vec![0.0], vec![0.0]];
+        let result = qr(&matrix, Some(&[0.0, unit, unit, unit])).unwrap();
+        assert_eq!(result.solution, Some(vec![0.0]));
+        assert_eq!(result.residual_norm, Some(f64::from_bits(2)));
+    }
 
     #[test]
     fn compensated_dot_preserves_signed_low_order_residuals() {
