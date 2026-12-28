@@ -139,6 +139,14 @@ fn probability_plot_exposes_each_quantile_target_status() {
     assert_eq!(points[2]["target_met"], false);
     assert_eq!(points[1]["iterations"], 0);
     assert_eq!(points[1]["precision"], 96);
-    let ordinary = serde_json::to_value(statistics::normal_plot(vec![1.0, 2.0, 3.0], 96, 384, 1e-8).unwrap()).unwrap();
-    assert!(ordinary.as_array().unwrap().iter().all(|p| p["target_met"] == true));
+    let ordinary =
+        serde_json::to_value(statistics::normal_plot(vec![1.0, 2.0, 3.0], 96, 384, 1e-8).unwrap())
+            .unwrap();
+    assert!(
+        ordinary
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|p| p["target_met"].as_bool() == Some(true))
+    );
 }
