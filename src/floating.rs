@@ -46,6 +46,7 @@ struct Pivoted {
     permutation: Vec<usize>,
     transformed: Vec<f64>,
     scale: f64,
+    rhs_scale: f64,
     rank: usize,
 }
 
@@ -66,7 +67,20 @@ fn factor(matrix: &[Vec<f64>], b: Option<&[f64]>) -> Result<Pivoted> {
         .iter()
         .map(|row| row.iter().map(|x| x / scale).collect())
         .collect();
-    let mut transformed = b.map_or_else(Vec::new, <[f64]>::to_vec);
+    // Householder products with unscaled subnormal observations can round
+    // each component to zero before accumulating. Exact binary rescaling
+    // of the RHS retains their significands throughout the transformation.
+    let rhs_max = b.map_or(0.0, |values| {
+        values.iter().map(|x| x.abs()).fold(0.0, f64::max)
+    });
+    let rhs_scale = if rhs_max > 0.0 && rhs_max < f64::MIN_POSITIVE {
+        f64::MIN_POSITIVE
+    } else {
+        1.0
+    };
+    let mut transformed = b.map_or_else(Vec::new, |values| {
+        values.iter().map(|x| x / rhs_scale).collect()
+    });
     let mut permutation: Vec<_> = (0..n).collect();
     for k in 0..n {
         let Some((pivot, length)) = (k..n)
@@ -120,6 +134,7 @@ fn factor(matrix: &[Vec<f64>], b: Option<&[f64]>) -> Result<Pivoted> {
         permutation,
         transformed,
         scale,
+        rhs_scale,
         rank,
     })
 }
@@ -147,7 +162,13 @@ impl Pivoted {
         let pivoted = back_substitute(&self.data, &self.transformed, n);
         let mut solution = vec![0.0; n];
         for (i, &j) in self.permutation.iter().enumerate() {
-            solution[j] = pivoted[i] / self.scale;
+            solution[j] = if self.rhs_scale == 1.0 {
+                pivoted[i] / self.scale
+            } else if self.scale <= 1.0 {
+                pivoted[i] * (self.rhs_scale / self.scale)
+            } else {
+                (pivoted[i] / self.scale) * self.rhs_scale
+            };
         }
         Some(solution)
     }
