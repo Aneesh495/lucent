@@ -128,3 +128,17 @@ fn quantile_budget_counts_bracket_and_rejects_invalid_precision_even_at_limits()
         assert!(result.target_met);
     }
 }
+
+#[test]
+fn probability_plot_exposes_each_quantile_target_status() {
+    let data = statistics::normal_plot(vec![1.0, 2.0, 3.0], 96, 384, f64::from_bits(1)).unwrap();
+    let json = serde_json::to_value(&data).unwrap();
+    let points = json.as_array().unwrap();
+    assert_eq!(points[0]["target_met"], false);
+    assert_eq!(points[1]["target_met"], true);
+    assert_eq!(points[2]["target_met"], false);
+    assert_eq!(points[1]["iterations"], 0);
+    assert_eq!(points[1]["precision"], 96);
+    let ordinary = serde_json::to_value(statistics::normal_plot(vec![1.0, 2.0, 3.0], 96, 384, 1e-8).unwrap()).unwrap();
+    assert!(ordinary.as_array().unwrap().iter().all(|p| p["target_met"] == true));
+}
