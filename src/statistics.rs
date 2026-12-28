@@ -151,7 +151,7 @@ pub fn normal_plot(
     // survival tail for both, so reflect its certified enclosure rather
     // than repeating directed multiprecision comparisons.
     for (i, observed) in samples.into_iter().enumerate() {
-        let point = if i < (count + 1) / 2 {
+        let point = if i < count.div_ceil(2) {
             let numerator = 8 * (i + 1) - 3;
             let p = Rational::new(numerator.into(), denominator.into());
             let result = normal_quantile(&p, bits, max_bits, tolerance, 160)?;
