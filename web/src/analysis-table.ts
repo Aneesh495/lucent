@@ -15,7 +15,7 @@ interface Fit {
   r_squared: number | null;
   points: FitPoint[];
 }
-interface ProbabilityPoint { expected: Point; observed: number }
+interface ProbabilityPoint { expected: Point; observed: number; target_met: boolean; precision: number; iterations: number }
 
 function html<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -74,12 +74,17 @@ export function regression(parent: HTMLElement, value: unknown): void {
 export function probability(parent: HTMLElement, data: unknown): void {
   const points = data as ProbabilityPoint[];
   const observations: Point[] = points.map(p => [p.expected[0] / 2 + p.expected[1] / 2, p.observed]);
-  const summary = html('p', 'Each theoretical position is bracketed with directed normal-tail arithmetic.');
+  const unresolved = points.filter(p => !p.target_met).length;
+  const text = 'Each theoretical position is bracketed with directed normal-tail arithmetic.';
+  const summary = html('p', unresolved
+    ? text + ' ' + unresolved + ' of ' + points.length + ' intervals did not reach the requested tolerance.'
+    : text + ' All requested tolerances reached.');
   summary.className = 'analysis-summary';
   parent.replaceChildren(html('h2', 'Normal probability plot'), summary,
     scatter('Theoretical normal quantile versus observed value', observations),
-    table('Ordered observations', ['Theoretical interval', 'Observed value'],
-      points.map(p => ['[' + p.expected.map(number).join(', ') + ']', number(p.observed)])));
+    table('Ordered observations', ['Theoretical interval', 'Observed value', 'Refinement', 'Precision (bits)'],
+      points.map(p => ['[' + p.expected.map(number).join(', ') + ']', number(p.observed),
+        p.target_met ? 'target reached' : 'target not reached', String(p.precision)])));
 }
 
 function scatter(label: string, observations: Point[], line: Point[] = []): SVGSVGElement {
