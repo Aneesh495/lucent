@@ -22,7 +22,15 @@ fn dimensions(matrix: &[Vec<f64>]) -> Result<(usize, usize)> {
 }
 
 fn norm(xs: impl IntoIterator<Item = f64>) -> f64 {
-    xs.into_iter().fold(0.0, f64::hypot)
+    let values: Vec<_> = xs.into_iter().collect();
+    let scale = values.iter().map(|x| x.abs()).fold(0.0, f64::max);
+    // Repeated hypot at subnormal scale can round each partial result
+    // before later components contribute. Round once at the original scale.
+    if scale > 0.0 && scale < f64::MIN_POSITIVE {
+        scale * values.iter().map(|x| x / scale).fold(0.0, f64::hypot)
+    } else {
+        values.into_iter().fold(0.0, f64::hypot)
+    }
 }
 
 fn stable_dot(pairs: impl IntoIterator<Item = (f64, f64)>) -> f64 {
