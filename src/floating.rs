@@ -487,7 +487,10 @@ mod dot_residual_tests {
     fn subnormal_norm_rounds_after_aggregating_components() {
         let unit = f64::from_bits(1);
         for (count, units) in [(1, 1), (3, 2), (4, 2), (9, 3)] {
-            assert_eq!(norm(std::iter::repeat_n(unit, count)), f64::from_bits(units));
+            assert_eq!(
+                norm(std::iter::repeat_n(unit, count)),
+                f64::from_bits(units)
+            );
         }
         let matrix = vec![vec![1.0], vec![0.0], vec![0.0], vec![0.0]];
         let result = qr(&matrix, Some(&[0.0, unit, unit, unit])).unwrap();
