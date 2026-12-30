@@ -19,20 +19,22 @@ pub fn lex(source: &str) -> Result<Vec<(Token, Span)>, Diagnostic> {
     let bytes = source.as_bytes();
     let mut i = 0;
     while i < bytes.len() {
+        let start = i;
+        let c = source[i..].chars().next().unwrap();
+        i += c.len_utf8();
+        if c.is_whitespace() {
+            continue;
+        }
         if tokens.len() >= 384 {
             return Err(Diagnostic::at(
                 Span {
-                    start: i,
+                    start,
                     end: source.len(),
                 },
                 "Too many tokens",
             ));
         }
-        let start = i;
-        let c = source[i..].chars().next().unwrap();
-        i += c.len_utf8();
         let token = match c {
-            c if c.is_whitespace() => continue,
             '0'..='9' | '.' => {
                 i = number(bytes, start).map_err(|end| {
                     Diagnostic::at(Span { start, end }, "Malformed decimal literal")
