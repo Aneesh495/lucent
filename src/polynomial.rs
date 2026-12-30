@@ -195,11 +195,22 @@ fn sturm(polynomial: &Polynomial) -> Result<Vec<Polynomial>> {
     Ok(sequence)
 }
 
-fn variation(sequence: &[Polynomial], x: &Rational) -> Result<usize> {
+#[derive(Clone)]
+struct SturmEndpoint {
+    x: Rational,
+    variations: usize,
+    root: bool,
+}
+
+fn sturm_endpoint(sequence: &[Polynomial], x: Rational) -> Result<SturmEndpoint> {
     let mut previous = Ordering::Equal;
     let mut count = 0;
-    for p in sequence {
-        let sign = p.at(x)?.cmp(&Rational::zero());
+    let mut root = false;
+    for (i, p) in sequence.iter().enumerate() {
+        let sign = p.at(&x)?.cmp(&Rational::zero());
+        if i == 0 {
+            root = sign == Ordering::Equal;
+        }
         if sign == Ordering::Equal {
             continue;
         }
@@ -208,13 +219,23 @@ fn variation(sequence: &[Polynomial], x: &Rational) -> Result<usize> {
         }
         previous = sign;
     }
-    Ok(count)
+    Ok(SturmEndpoint {
+        x,
+        variations: count,
+        root,
+    })
+}
+
+fn cached_open_count(a: &SturmEndpoint, b: &SturmEndpoint) -> Result<usize> {
+    a.variations
+        .checked_sub(b.variations + usize::from(b.root))
+        .ok_or(Issue::Range)
 }
 
 fn open_count(sequence: &[Polynomial], a: &Rational, b: &Rational) -> Result<usize> {
-    let left = variation(sequence, a)?;
-    let right = variation(sequence, b)? + usize::from(sequence[0].at(b)?.is_zero());
-    left.checked_sub(right).ok_or(Issue::Range)
+    let left = sturm_endpoint(sequence, a.clone())?;
+    let right = sturm_endpoint(sequence, b.clone())?;
+    cached_open_count(&left, &right)
 }
 
 type Factor = (usize, Vec<Polynomial>);
@@ -286,6 +307,17 @@ pub fn isolate(
     tolerance: &str,
     budget: usize,
 ) -> Result<Isolation> {
+    isolate_counted(expr, domain, tolerance, budget).map(|result| result.0)
+}
+
+// Count actual evaluations of the closed distinct-root Sturm sequence
+// separately from the per-factor certificate work.
+fn isolate_counted(
+    expr: &Expr,
+    domain: [&str; 2],
+    tolerance: &str,
+    budget: usize,
+) -> Result<(Isolation, usize, usize)> {
     let a = ratio(domain[0])?;
     let b = ratio(domain[1])?;
     let tolerance = ratio(tolerance)?;
@@ -300,9 +332,12 @@ pub fn isolate(
     }
     let (distinct, factors) = square_free(&poly)?;
     let sequence = sturm(&distinct)?;
-    let count = open_count(&sequence, &a, &b)?
-        + usize::from(distinct.at(&a)?.is_zero())
-        + usize::from(distinct.at(&b)?.is_zero());
+    let left = sturm_endpoint(&sequence, a.clone())?;
+    let right = sturm_endpoint(&sequence, b.clone())?;
+    let mut evaluations = 2;
+    let mut popped = 0;
+    let count =
+        cached_open_count(&left, &right)? + usize::from(left.root) + usize::from(right.root);
     let mut weighted = 0;
     for (m, sequence) in &factors {
         weighted += m
@@ -318,36 +353,115 @@ pub fn isolate(
         unresolved: Vec::new(),
         processed: 0,
     };
-    for point in [&a, &b] {
-        if distinct.at(point)?.is_zero() {
-            out.roots.push(certificate(&factors, point, point)?);
+    for point in [&left, &right] {
+        if point.root {
+            out.roots.push(certificate(&factors, &point.x, &point.x)?);
         }
     }
-    let mut pending = vec![(a, b, 0)];
+    let mut pending = vec![(left, right, 0)];
     while let Some((a, b, depth)) = pending.pop() {
-        let count = open_count(&sequence, &a, &b)?;
+        popped += 1;
+        let count = cached_open_count(&a, &b)?;
         if count == 0 {
             continue;
         }
         if out.processed == budget || depth > 128 {
-            out.unresolved.push([a.to_string(), b.to_string()]);
+            out.unresolved.push([a.x.to_string(), b.x.to_string()]);
             continue;
         }
         out.processed += 1;
-        if count == 1 && &b - &a <= tolerance {
-            out.roots.push(certificate(&factors, &a, &b)?);
+        if count == 1 && &b.x - &a.x <= tolerance {
+            out.roots.push(certificate(&factors, &a.x, &b.x)?);
             continue;
         }
-        let mid = checked((&a + &b) / Rational::from_integer(2.into()))?;
-        if distinct.at(&mid)?.is_zero() {
-            out.roots.push(certificate(&factors, &mid, &mid)?);
+        let mid = sturm_endpoint(
+            &sequence,
+            checked((&a.x + &b.x) / Rational::from_integer(2.into()))?,
+        )?;
+        evaluations += 1;
+        if mid.root {
+            out.roots.push(certificate(&factors, &mid.x, &mid.x)?);
         }
         pending.push((mid.clone(), b, depth + 1));
         pending.push((a, mid, depth + 1));
     }
     out.roots
         .sort_by_cached_key(|root| (ratio(&root.low).unwrap(), ratio(&root.high).unwrap()));
-    Ok(out)
+    Ok((out, evaluations, popped))
+}
+
+#[cfg(test)]
+mod cached_sturm_isolation_tests {
+    use super::*;
+    use crate::lang::parse;
+
+    #[test]
+    fn exact_isolation_reuses_shared_sturm_endpoints_without_changing_certificates() {
+        let expr = parse("(3*x-1)^2*(3*x-2)*(5*x+2)*(5*x-7)")
+            .unwrap()
+            .expression()
+            .unwrap();
+        let (isolation, actual, popped) =
+            isolate_counted(&expr, ["-1", "2"], "1/1048576", 8192).unwrap();
+        assert_eq!(isolation.distinct_count, 4);
+        assert_eq!(isolation.multiplicity_count, 5);
+        assert!(isolation.unresolved.is_empty());
+        let expected = [("-2/5", 1), ("1/3", 2), ("2/3", 1), ("7/5", 1)];
+        assert_eq!(isolation.roots.len(), expected.len());
+        for (root, (value, multiplicity)) in isolation.roots.iter().zip(expected) {
+            let lo = ratio(&root.low).unwrap();
+            let hi = ratio(&root.high).unwrap();
+            let exact = ratio(value).unwrap();
+            assert!(lo <= exact && exact <= hi);
+            assert!(&hi - &lo <= ratio("1/1048576").unwrap());
+            assert_eq!(root.multiplicity, multiplicity);
+        }
+        // The old traversal evaluated both endpoints of every popped tile
+        // and both endpoints of its initial count. Count real calls to the
+        // distinct-root sequence separately from certificate factor work.
+        let previous = 2 * (popped + 1);
+        assert_eq!(actual, 2 + (popped - 1) / 2);
+        assert!(actual * 3 < previous);
+        println!("sturm distinct endpoint evaluations: old={previous}, cached={actual}");
+    }
+
+    #[test]
+    fn cached_isolation_keeps_closed_domain_roots_and_partial_budget_behavior() {
+        let expr = parse("(x-1)*(x+1)*(2*x-1)^2")
+            .unwrap()
+            .expression()
+            .unwrap();
+        let (full, actual, popped) = isolate_counted(&expr, ["-1", "1"], "1/1024", 1024).unwrap();
+        assert_eq!(full.distinct_count, 3);
+        assert_eq!(full.multiplicity_count, 4);
+        assert_eq!(
+            full.roots,
+            vec![
+                ExactRoot {
+                    low: "-1".into(),
+                    high: "-1".into(),
+                    multiplicity: 1,
+                },
+                ExactRoot {
+                    low: "1/2".into(),
+                    high: "1/2".into(),
+                    multiplicity: 2,
+                },
+                ExactRoot {
+                    low: "1".into(),
+                    high: "1".into(),
+                    multiplicity: 1,
+                },
+            ]
+        );
+        assert_eq!(actual, 2 + (popped - 1) / 2);
+        let (partial, _, _) = isolate_counted(&expr, ["-1", "1"], "1/1024", 1).unwrap();
+        assert_eq!(partial.processed, 1);
+        assert_eq!(partial.distinct_count, 3);
+        assert_eq!(partial.multiplicity_count, 4);
+        assert_eq!(partial.roots.len(), 2);
+        assert_eq!(partial.unresolved, [["0".to_string(), "1".to_string()]]);
+    }
 }
 
 /// Exact unit-interval enclosure and its interval-Horner comparator.
