@@ -336,9 +336,8 @@ fn isolate_counted(
     let right = sturm_endpoint(&sequence, b.clone())?;
     let mut evaluations = 2;
     let mut popped = 0;
-    let count = cached_open_count(&left, &right)?
-        + usize::from(left.root)
-        + usize::from(right.root);
+    let count =
+        cached_open_count(&left, &right)? + usize::from(left.root) + usize::from(right.root);
     let mut weighted = 0;
     for (m, sequence) in &factors {
         weighted += m
@@ -432,8 +431,7 @@ mod cached_sturm_isolation_tests {
             .unwrap()
             .expression()
             .unwrap();
-        let (full, actual, popped) =
-            isolate_counted(&expr, ["-1", "1"], "1/1024", 1024).unwrap();
+        let (full, actual, popped) = isolate_counted(&expr, ["-1", "1"], "1/1024", 1024).unwrap();
         assert_eq!(full.distinct_count, 3);
         assert_eq!(full.multiplicity_count, 4);
         assert_eq!(
@@ -457,8 +455,7 @@ mod cached_sturm_isolation_tests {
             ]
         );
         assert_eq!(actual, 2 + (popped - 1) / 2);
-        let (partial, _, _) =
-            isolate_counted(&expr, ["-1", "1"], "1/1024", 1).unwrap();
+        let (partial, _, _) = isolate_counted(&expr, ["-1", "1"], "1/1024", 1).unwrap();
         assert_eq!(partial.processed, 1);
         assert_eq!(partial.distinct_count, 3);
         assert_eq!(partial.multiplicity_count, 4);
