@@ -33,3 +33,19 @@ fn errors_name_the_range() {
         assert!(parse(text).is_err(), "{text}");
     }
 }
+
+#[test]
+fn whitespace_does_not_consume_the_token_budget() {
+    // Unary plus, list delimiters, 191 numbers and 190 commas = 384 tokens.
+    let text = format!("+[{}]", vec!["1"; 191].join(","));
+    let expected = parse(&text).unwrap().expression().unwrap().to_string();
+    for padding in [" ", "\n\t", "\u{2003}\u{00a0}", "   \n"] {
+        let padded = format!("{text}{padding}");
+        assert_eq!(
+            parse(&padded).unwrap().expression().unwrap().to_string(),
+            expected
+        );
+    }
+    let too_long = format!("+{text}");
+    assert_eq!(parse(&too_long).unwrap_err().message, "Too many tokens");
+}
