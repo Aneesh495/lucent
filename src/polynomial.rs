@@ -72,20 +72,34 @@ impl Polynomial {
     }
 
     fn product(&self, rhs: &Self) -> Result<Self> {
+        self.product_counted(rhs).map(|(polynomial, _)| polynomial)
+    }
+
+    // Preserve the order of nonzero additions and all exact arithmetic
+    // budget checks. Zero terms cannot change a checked accumulator.
+    fn product_counted(&self, rhs: &Self) -> Result<(Self, usize)> {
         if self.zero() || rhs.zero() {
-            return Ok(Self(Vec::new()));
+            return Ok((Self(Vec::new()), 0));
         }
         let terms = self.0.len() + rhs.0.len() - 1;
         if terms > MAX_DEGREE + 1 {
             return Err(Issue::Budget);
         }
         let mut result = vec![Rational::zero(); terms];
-        for (i, a) in self.0.iter().enumerate() {
-            for (j, b) in rhs.0.iter().enumerate() {
+        let mut products = 0;
+        let active: Vec<_> = rhs
+            .0
+            .iter()
+            .enumerate()
+            .filter(|(_, b)| !b.is_zero())
+            .collect();
+        for (i, a) in self.0.iter().enumerate().filter(|(_, a)| !a.is_zero()) {
+            for &(j, b) in &active {
                 result[i + j] = checked(&result[i + j] + checked(a * b)?)?;
+                products += 1;
             }
         }
-        Ok(Self::new(result))
+        Ok((Self::new(result), products))
     }
 
     fn divide(&self, divisor: &Self) -> Result<(Self, Self)> {
@@ -818,5 +832,76 @@ mod dyck_peak_parity_tests {
             Some((12_233_125_112, 12_233_141_908))
         );
         assert_eq!(dyck_peak_parity_counts(33), None);
+    }
+}
+
+#[cfg(test)]
+mod sparse_product_tests {
+    use super::*;
+
+    fn literal(a: &Polynomial, b: &Polynomial) -> Polynomial {
+        if a.zero() || b.zero() {
+            return Polynomial::new(vec![]);
+        }
+        let mut out = vec![Rational::zero(); a.0.len() + b.0.len() - 1];
+        for (i, x) in a.0.iter().enumerate() {
+            for (j, y) in b.0.iter().enumerate() {
+                out[i + j] += x * y;
+            }
+        }
+        Polynomial::new(out)
+    }
+
+    #[test]
+    fn sparse_products_preserve_exact_coefficients_and_degree_budget() {
+        let mut state = 2512_u32;
+        let mut next = |bound: u32| {
+            state = state.wrapping_mul(1664525).wrapping_add(1013904223);
+            (state >> 8) % bound
+        };
+        let mut old_products = 0;
+        let mut new_products = 0;
+        for _ in 0..512 {
+            let n = (1 + next(17)) as usize;
+            let m = (1 + next(17)) as usize;
+            let mut coeffs = |size| {
+                (0..size)
+                    .map(|_| {
+                        if next(3) != 0 {
+                            Rational::zero()
+                        } else {
+                            Rational::from_integer((i64::from(next(21)) - 10).into())
+                        }
+                    })
+                    .collect::<Vec<_>>()
+            };
+            let mut a = coeffs(n);
+            let mut b = coeffs(m);
+            a[n - 1] = Rational::one();
+            b[m - 1] = -Rational::one();
+            let a = Polynomial::new(a);
+            let b = Polynomial::new(b);
+            let (actual, count) = a.product_counted(&b).unwrap();
+            let expected = literal(&a, &b);
+            assert_eq!(actual, expected);
+            assert_eq!(a.product(&b).unwrap(), expected);
+            old_products += n * m;
+            new_products += count;
+        }
+        assert_eq!((old_products, new_products), (41_027, 6_075));
+
+        let mut a = vec![Rational::zero(); 17];
+        a[0] = ratio("1/3").unwrap();
+        a[16] = ratio("2/5").unwrap();
+        let a = Polynomial::new(a);
+        let (square, count) = a.product_counted(&a).unwrap();
+        assert_eq!(count, 4);
+        assert_eq!(square.0[0], ratio("1/9").unwrap());
+        assert_eq!(square.0[16], ratio("4/15").unwrap());
+        assert_eq!(square.0[32], ratio("4/25").unwrap());
+        assert_eq!(square, literal(&a, &a));
+        assert!(square.product(&a).is_err());
+        assert_eq!(a.product_counted(&Polynomial::new(vec![])).unwrap().1, 0);
+        println!("sparse exact products: literal={old_products}, retained={new_products}");
     }
 }
